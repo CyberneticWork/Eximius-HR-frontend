@@ -261,10 +261,22 @@ const ShowEmployee = () => {
       });
       loadData();
     } catch (err) {
+      const data = err.response?.data;
+      const details = Array.isArray(data?.details)
+        ? data.details
+            .filter((row) => row?.status === "failed")
+            .slice(0, 20)
+            .map((row) => `${row.name}: ${row.reason}`)
+            .join("\n")
+        : "";
       Swal.fire({
         icon: "error",
         title: "Import failed",
-        text: err.response?.data?.message || err.message || "Could not import the Excel file.",
+        html: `<p>${data?.message || err.message || "Could not import the Excel file."}</p>${
+          details
+            ? `<pre class="text-left text-xs mt-2 max-h-40 overflow-auto">${details}</pre>`
+            : ""
+        }`,
       });
     } finally {
       setImporting(false);

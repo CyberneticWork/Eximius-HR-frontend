@@ -269,10 +269,24 @@ const employeeService = {
   async importMasterExcel(file) {
     const form = new FormData();
     form.append("file", file);
-    const response = await axios.post("/employees/import-excel", form, {
-      headers: { "Content-Type": "multipart/form-data" },
-    });
-    return response.data;
+    try {
+      const response = await axios.post("/employees/import-excel", form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        timeout: 120000,
+      });
+      return response.data;
+    } catch (error) {
+      const data = error?.response?.data;
+      // Backend may return 422 with per-row details — still show them in the UI.
+      if (data && (Array.isArray(data.details) || data.failed != null || data.created != null)) {
+        return data;
+      }
+      const message =
+        data?.message ||
+        error.message ||
+        "Could not import the Excel file.";
+      throw Object.assign(new Error(message), { response: error.response });
+    }
   },
 };
 
