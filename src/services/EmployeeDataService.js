@@ -182,11 +182,15 @@ const employeeService = {
     }
   },
 
-  async fetchEmployeesForTable(page = 1, perPage = 10, search = "") {
+  async fetchEmployeesForTable(page = 1, perPage = 10, search = "", status = "active") {
     try {
-      const response = await axios.get(
-        `/emp/table?page=${page}&per_page=${perPage}&search=${search}`
-      );
+      const params = new URLSearchParams({
+        page: String(page),
+        per_page: String(perPage),
+        search: search || "",
+        status: status || "active",
+      });
+      const response = await axios.get(`/emp/table?${params.toString()}`);
       return response.data;
     } catch (error) {
       console.error("Error fetching employees:", error);

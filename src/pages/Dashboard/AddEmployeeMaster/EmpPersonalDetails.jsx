@@ -459,7 +459,12 @@ const EmpPersonalDetails = ({ onNext }) => {
           resignationLetter: null,
           resignationApproved:
             apiData.organization_assignment?.resignation_approved === 1,
-          currentStatus: apiData.is_active ? 1 : 0,
+          currentStatus:
+            apiData.is_active === false ||
+            apiData.is_active === 0 ||
+            apiData.is_active === "0"
+              ? 0
+              : 1,
           dayOff: apiData.organization_assignment?.day_off || "",
           employeeCategory: normalizeEmployeeCategory(
             apiData.compensation?.employee_category

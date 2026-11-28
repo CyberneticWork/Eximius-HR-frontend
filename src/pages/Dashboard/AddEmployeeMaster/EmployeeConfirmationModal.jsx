@@ -72,6 +72,12 @@ const EmployeeConfirmationModal = ({ onSubmit }) => {
   };
 
   const formatEmploymentStatus = (status) => {
+    if (status === 1 || status === "1" || status === true || status === "Active") {
+      return "Active";
+    }
+    if (status === 0 || status === "0" || status === false || status === "Inactive") {
+      return "Inactive";
+    }
     const statusMap = {
       probationPeriod: "Probation Period",
       trainingPeriod: "Training Period",

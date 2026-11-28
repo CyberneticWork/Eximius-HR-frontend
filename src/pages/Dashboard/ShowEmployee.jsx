@@ -48,6 +48,7 @@ const ShowEmployee = () => {
   const [deleteSuccess, setDeleteSuccess] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 500); // 500ms delay
+  const [statusFilter, setStatusFilter] = useState("active");
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -60,7 +61,8 @@ const ShowEmployee = () => {
       const employeesData = await employeeService.fetchEmployeesForTable(
         currentPage,
         perPage,
-        debouncedSearchTerm
+        debouncedSearchTerm,
+        statusFilter
       );
       setEmployees(employeesData.data);
       setTotalItems(employeesData.total);
@@ -74,7 +76,7 @@ const ShowEmployee = () => {
 
   useEffect(() => {
     loadData();
-  }, [currentPage, perPage, debouncedSearchTerm]);
+  }, [currentPage, perPage, debouncedSearchTerm, statusFilter]);
 
   const handleViewEmployee = async (employee) => {
     const employeeData = await employeeService.fetchEmployeeById(employee);
@@ -378,6 +380,19 @@ const ShowEmployee = () => {
               >
                 <FileText size={16} /> Active Only PDF
               </button>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full md:w-40 px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white"
+                title="Employment status filter"
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="all">All</option>
+              </select>
               <div className="relative w-full md:w-64">
                 <input
                   type="text"

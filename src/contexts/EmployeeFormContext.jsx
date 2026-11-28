@@ -456,7 +456,12 @@ export const EmployeeFormProvider = ({ children }) => {
         resignationDate: org.date_of_resigning || "",
         resignationLetter: null,
         resignationApproved: false,
-        currentStatus: org.is_active ? 1 : 0,
+        currentStatus:
+          employeeData.is_active === false ||
+          employeeData.is_active === 0 ||
+          employeeData.is_active === "0"
+            ? 0
+            : 1,
         dayOff: org.day_off || "",
         employeeCategory: (() => {
           const raw = String(employeeData.compensation?.employee_category || "")

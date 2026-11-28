@@ -1144,6 +1144,68 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
               </div>
               <FieldError error={errors.organization?.confirmationDate} />
             </div>
+
+            {/* Employment Status */}
+            <div className="md:w-1/2">
+              <label className="text-gray-700 font-medium flex items-center gap-1 mb-2">
+                {Number(formData.organization.currentStatus) === 1 ? (
+                  <CheckCircle className="text-green-600" size={16} />
+                ) : (
+                  <XCircle className="text-red-500" size={16} />
+                )}
+                Employment Status
+              </label>
+              <div className="flex items-center gap-3">
+                <select
+                  name="currentStatus"
+                  value={Number(formData.organization.currentStatus) === 0 ? 0 : 1}
+                  onChange={(e) => {
+                    const next = Number(e.target.value) === 1 ? 1 : 0;
+                    updateFormData("organization", {
+                      currentStatus: next,
+                      ...(next === 0
+                        ? {
+                            resignationDate:
+                              formData.organization.resignationDate ||
+                              new Date().toISOString().slice(0, 10),
+                          }
+                        : {}),
+                    });
+                    if (errors.organization?.currentStatus) {
+                      clearFieldError("organization", "currentStatus");
+                    }
+                  }}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    Number(formData.organization.currentStatus) === 0
+                      ? "border-red-300 bg-red-50 text-red-800"
+                      : "border-green-300 bg-green-50 text-green-800"
+                  }`}
+                >
+                  <option value={1}>Active</option>
+                  <option value={0}>Inactive</option>
+                </select>
+              </div>
+              {Number(formData.organization.currentStatus) === 0 && (
+                <div className="mt-3">
+                  <label className="text-sm text-gray-600 mb-1 block">
+                    Resignation / last working date
+                  </label>
+                  <div className="relative">
+                    <DatePickerInput
+                      name="resignationDate"
+                      value={formData.organization.resignationDate || ""}
+                      onChange={handleChange}
+                      className="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <Calendar className="absolute left-2 top-2.5 text-gray-400" size={16} />
+                  </div>
+                  <p className="text-xs text-red-600 mt-1">
+                    Inactive employees are hidden from rosters and other screens, and cannot log in.
+                  </p>
+                </div>
+              )}
+              <FieldError error={errors.organization?.currentStatus} />
+            </div>
           </div>
         </div>
 
