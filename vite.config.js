@@ -37,13 +37,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), spaFallbackPages()],
   build: {
     sourcemap: false,
-    minify: false,
-    cssCodeSplit: false,
     reportCompressedSize: false,
     chunkSizeWarningLimit: 6000,
-    rollupOptions: {
-      maxParallelFileOps: 1,
-    },
   },
   server: {
     host: true,
