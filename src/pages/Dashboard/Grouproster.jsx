@@ -18,6 +18,7 @@ import {
   fetchDepartments,
   fetchSubDepartments,
   employeesBySubDepartment,
+  employeesByDepartment,
   employeesByCompany,
 } from "@services/ApiDataService";
 import Swal from "sweetalert2";
@@ -134,19 +135,26 @@ const RosterManagementSystem = () => {
     try {
       setIsLoadingEmployees(true);
       let data = [];
-      if (isCompanyWise) {
+      const orgParams = {};
+      if (selectedCompany) orgParams.company_id = selectedCompany;
+      if (selectedDepartment) orgParams.department_id = selectedDepartment;
+
+      if (isCompanyWise && selectedCompany) {
         data = await employeesByCompany(selectedCompany);
       } else if (selectedSubDepartment) {
-        data = await employeesBySubDepartment(selectedSubDepartment);
+        data = await employeesBySubDepartment(selectedSubDepartment, orgParams);
+      } else if (selectedDepartment) {
+        data = await employeesByDepartment(selectedDepartment, {
+          company_id: selectedCompany || undefined,
+        });
+      } else if (selectedCompany) {
+        data = await employeesByCompany(selectedCompany);
       } else {
-        const filters = {};
-        if (selectedCompany) filters.company_id = selectedCompany;
-        if (selectedDepartment) filters.department_id = selectedDepartment;
-        data = await RosterService.getEmployeesForRoster(filters);
+        data = [];
       }
 
       setEmployees(
-        data.map((emp) => {
+        (Array.isArray(data) ? data : []).map((emp) => {
           let empName = emp.full_name || emp.name_with_initials || emp.first_name;
           if (!empName && emp.first_name && emp.last_name) {
             empName = `${emp.first_name} ${emp.last_name}`;
@@ -956,7 +964,7 @@ const RosterManagementSystem = () => {
                 {!isCompanyWise && selectedSubDepartment && ` > ${getSubDepartmentName(selectedSubDepartment)}`}
               </span>
             </div>
-            {((selectedDepartment && selectedSubDepartment) || (isCompanyWise && selectedCompany)) && filteredEmployees.length > 0 && (
+            {((isCompanyWise && selectedCompany) || selectedDepartment || selectedSubDepartment) && filteredEmployees.length > 0 && (
               <button
                 className="flex items-center text-blue-600 hover:underline text-xs"
                 onClick={() => setShowEmployeeModal(true)}
@@ -968,11 +976,11 @@ const RosterManagementSystem = () => {
 
           <div className="p-4">
             <h3 className="font-semibold text-sm mb-3 text-gray-800">
-              {isCompanyWise && selectedCompany ? "Employees" : "Employees"}
+              Employees{filteredEmployees.length > 0 ? ` (${filteredEmployees.length})` : ""}
             </h3>
             <div className="h-[calc(100vh-280px)] overflow-y-auto">
               {/* Employee search */}
-              {((isCompanyWise && selectedCompany) || (selectedDepartment && selectedSubDepartment)) && (
+              {((isCompanyWise && selectedCompany) || selectedDepartment || selectedSubDepartment) && (
                 <div className="mb-3 relative sticky top-0 z-10 bg-gray-50 pb-2">
                   <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
                   <input
@@ -994,7 +1002,7 @@ const RosterManagementSystem = () => {
                 ) : filteredEmployees.length === 0 && (selectedCompany || selectedDepartment) ? (
                   <div className="p-4 text-center text-gray-500">No employees found</div>
                 ) : (
-                  (isCompanyWise ? filteredEmployees : filteredEmployees.slice(0, 15)).map((emp) => (
+                  filteredEmployees.map((emp) => (
                     <div
                       key={emp.id}
                       className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all duration-200 ${selectedEmployees.has(emp.id.toString())

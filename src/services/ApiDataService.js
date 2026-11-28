@@ -237,12 +237,26 @@ export const fetchTimeCards = async (params = {}) => {
     return [];
   }
 };
-export const employeesBySubDepartment = async (id) => {
+export const employeesByDepartment = async (id, params = {}) => {
   try {
     const response = await axios.get(
-      `${API_PREFIX}/subDepartments/${id}/employees`
+      `${API_PREFIX}/departments/${id}/employees`,
+      { params }
     );
-    return response.data;
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    console.error("Error fetching employees by department:", error);
+    return [];
+  }
+};
+
+export const employeesBySubDepartment = async (id, params = {}) => {
+  try {
+    const response = await axios.get(
+      `${API_PREFIX}/subDepartments/${id}/employees`,
+      { params }
+    );
+    return Array.isArray(response.data) ? response.data : [];
   } catch (error) {
     console.error("Error fetching employees by sub-department:", error);
     return [];
