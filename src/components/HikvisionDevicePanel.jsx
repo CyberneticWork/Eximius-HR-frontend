@@ -22,12 +22,28 @@ export default function HikvisionDevicePanel({ companies = [] }) {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [expanded, setExpanded] = useState(false);
+  const [bridgeSyncs, setBridgeSyncs] = useState({});
+
+  const loadBridgeSyncs = async (list) => {
+    const cloud = (list || []).filter((d) => !d.lan_mode);
+    const entries = await Promise.all(
+      cloud.map(async (d) => {
+        try {
+          return [d.id, await hikvisionService.getSyncRequests(d.id)];
+        } catch {
+          return [d.id, null];
+        }
+      })
+    );
+    setBridgeSyncs(Object.fromEntries(entries));
+  };
 
   const loadDevices = async () => {
     setLoading(true);
     try {
       const data = await hikvisionService.listDevices();
       setDevices(data);
+      loadBridgeSyncs(data);
     } catch (e) {
       console.error(e);
     } finally {
@@ -38,6 +54,16 @@ export default function HikvisionDevicePanel({ companies = [] }) {
   useEffect(() => {
     if (expanded) loadDevices();
   }, [expanded]);
+
+  const syncInProgress = Object.values(bridgeSyncs).some((s) =>
+    (s?.data || []).some((r) => r.status === "pending" || r.status === "running")
+  );
+
+  useEffect(() => {
+    if (!expanded || !syncInProgress) return undefined;
+    const timer = setInterval(() => loadBridgeSyncs(devices), 15000);
+    return () => clearInterval(timer);
+  }, [expanded, syncInProgress, devices]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -100,10 +126,10 @@ export default function HikvisionDevicePanel({ companies = [] }) {
 
     const result = await Swal.fire({
       title: "Sync attendance range",
-      width: 440,
+      width: 480,
       html: `
         <div class="text-left space-y-3 px-1">
-          <p class="text-sm text-slate-600">Pull fingerprint punches from the device for the dates below (missed days after offline PC).</p>
+          <p class="text-sm text-slate-600">Pull fingerprint punches from the device for the dates below. Missing punches are added; punches already in Time Card are skipped.</p>
           <div>
             <label for="hv-sync-from" class="block text-xs font-semibold text-slate-600 mb-1">From</label>
             <input id="hv-sync-from" type="date" class="swal2-input m-0 w-full" value="${weekAgo}" max="${today}" />
@@ -116,7 +142,16 @@ export default function HikvisionDevicePanel({ companies = [] }) {
             <button type="button" id="hv-preset-7" class="px-2 py-1 text-xs rounded bg-slate-100 text-slate-800">Last 7 days</button>
             <button type="button" id="hv-preset-30" class="px-2 py-1 text-xs rounded bg-slate-100 text-slate-800">Last 30 days</button>
           </div>
-          <p class="text-xs text-slate-500">Max about 30 days per sync. Duplicates are skipped safely.</p>
+          <label class="flex items-start gap-2 p-2 rounded border border-amber-300 bg-amber-50 cursor-pointer">
+            <input id="hv-sync-replace" type="checkbox" class="mt-1" />
+            <span class="text-xs text-amber-900">
+              <b>Replace times with fingerprint device data</b><br />
+              For every employee and day that the device has punches in this range, the old fingerprint time cards are
+              removed and re-imported with the device's exact times. Days the device has no data for are left unchanged.
+              Time cards edited, adjusted or approved by a person, manual / Excel entries and approved overtime are kept.
+            </span>
+          </label>
+          <p class="text-xs text-slate-500">Up to 62 days per sync. Rejected punches (no roster, unknown employee ID) are listed after the sync.</p>
         </div>
       `,
       focusConfirm: false,
@@ -146,12 +181,65 @@ export default function HikvisionDevicePanel({ companies = [] }) {
           Swal.showValidationMessage("From date must be on or before To date");
           return false;
         }
-        return { from_date, to_date };
+        const replace = !!document.getElementById("hv-sync-replace")?.checked;
+        return { from_date, to_date, replace };
       },
     });
 
     if (!result.isConfirmed || !result.value) return;
-    await runAction("Sync", () => hikvisionService.syncNow(deviceId, result.value));
+
+    if (result.value.replace) {
+      const sure = await Swal.fire({
+        icon: "warning",
+        title: "Replace times from device?",
+        html: `<p class="text-sm text-left">Fingerprint time cards from <b>${result.value.from_date}</b> to <b>${result.value.to_date}</b> will be replaced with the device's times for every employee/day the device has data.<br/><br/>Edited, approved and manual cards are kept. Overtime for replaced cards is recalculated. This cannot be undone automatically.</p>`,
+        showCancelButton: true,
+        confirmButtonText: "Yes, replace",
+        confirmButtonColor: "#d97706",
+        cancelButtonText: "Cancel",
+      });
+      if (!sure.isConfirmed) return;
+    }
+
+    try {
+      const res = await hikvisionService.syncNow(deviceId, result.value);
+      if (res?.data?.queued) {
+        Swal.fire({
+          icon: res.data.agent_online ? "success" : "warning",
+          title: res.data.agent_online ? "Sync sent to office PC" : "Sync queued",
+          text: res.message,
+        });
+        loadBridgeSyncs(devices);
+        return;
+      }
+      const rejected = (res?.data?.errors || []).slice(0, 10);
+      const escapeHtml = (s) =>
+        String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      Swal.fire({
+        icon: rejected.length ? "warning" : "success",
+        title: "Sync",
+        width: 560,
+        html: `<p class="text-sm">${escapeHtml(
+          res?.message || `Imported ${res?.data?.imported ?? 0}, skipped ${res?.data?.skipped ?? 0}`
+        )}</p>${
+          rejected.length
+            ? `<div class="text-left text-xs text-red-700 mt-3"><b>Not imported:</b><ul class="list-disc pl-4">${rejected
+                .map((e) => `<li>${escapeHtml(e)}</li>`)
+                .join("")}</ul></div>`
+            : ""
+        }`,
+      });
+      loadDevices();
+    } catch (err) {
+      Swal.fire({ icon: "error", title: "Sync failed", text: err.response?.data?.message || err.message });
+    }
+  };
+
+  const syncStatusStyle = {
+    pending: "bg-amber-100 text-amber-800",
+    running: "bg-blue-100 text-blue-800",
+    done: "bg-green-100 text-green-800",
+    failed: "bg-red-100 text-red-800",
   };
 
   const showAgentConfig = async (deviceId) => {
@@ -221,8 +309,9 @@ export default function HikvisionDevicePanel({ companies = [] }) {
       {expanded && (
         <div className="p-4 space-y-4">
           <p className="text-sm text-slate-600">
-            Working sync: LAN <b>Sync Now</b> opens a date picker to pull fingerprint events (default last 7 days; up to ~30 days for offline catch-up).
-            Cloud HR uses the office <b>hikvision-bridge</b> → Punches URL. Device user ID must match{" "}
+            <b>Sync Now</b> opens a date picker to re-read fingerprint punches for a date range (default last 7 days). Tick{" "}
+            <b>Replace times with fingerprint device data</b> to correct wrong times already saved in Time Card.
+            On cloud HR the request is sent to the office <b>hikvision-bridge</b> PC, which must be on. Device user ID must match{" "}
             <strong>Attendance Employee No</strong>.
           </p>
 
@@ -337,6 +426,38 @@ export default function HikvisionDevicePanel({ companies = [] }) {
               )}
               {d.last_error && (
                 <p className="text-xs text-red-600">Last error: {d.last_error}</p>
+              )}
+
+              {!d.lan_mode && bridgeSyncs[d.id] && (
+                <div className="text-xs space-y-1 border-t pt-2">
+                  <p className={bridgeSyncs[d.id].agent_online ? "text-green-700" : "text-amber-700"}>
+                    <span className="font-semibold">Office PC:</span>{" "}
+                    {bridgeSyncs[d.id].agent_online ? "Online" : "Not connected"}
+                    {bridgeSyncs[d.id].agent_last_seen_at &&
+                      ` (last seen ${new Date(bridgeSyncs[d.id].agent_last_seen_at).toLocaleString()})`}
+                  </p>
+                  {(bridgeSyncs[d.id].data || []).slice(0, 5).map((r) => (
+                    <div key={r.id} className="flex flex-wrap items-start gap-2">
+                      <span className={`px-1.5 py-0.5 rounded capitalize ${syncStatusStyle[r.status] || "bg-gray-100"}`}>
+                        {r.status}
+                      </span>
+                      <span className="text-slate-700">
+                        {r.from_date === r.to_date ? r.from_date : `${r.from_date} → ${r.to_date}`}
+                      </span>
+                      {r.replace_existing && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Replace</span>
+                      )}
+                      {r.message && <span className="text-slate-500">{r.message}</span>}
+                      {(r.errors || []).length > 0 && (
+                        <ul className="text-red-600 w-full list-disc pl-4">
+                          {r.errors.slice(0, 10).map((e, i) => (
+                            <li key={i}>{e}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
 
               <div className="flex flex-wrap gap-2 pt-1">
