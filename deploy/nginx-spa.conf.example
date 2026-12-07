@@ -3,7 +3,7 @@
 # Without try_files, nginx returns its own "404 Not Found".
 #
 # hilburn.cyberneticde.site = this SPA
-# apihilburn.cyberneticde.site = Laravel (see backend deploy/nginx-laravel.conf.example)
+# apihilburn.insourceit.cc = Laravel (see backend deploy/nginx-laravel.conf.example)
 # Never point apihilburn at this frontend root or at another tenant.
 
 server {

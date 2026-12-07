@@ -1,4 +1,4 @@
-﻿name: Build dist
+name: Build dist
 
 on:
   workflow_dispatch:
@@ -10,6 +10,7 @@ on:
       - "package-lock.json"
       - "vite.config.js"
       - "index.html"
+      - ".env.production"
       - ".github/workflows/build-dist.yml"
 
 permissions:
@@ -39,5 +40,5 @@ jobs:
             echo "No dist changes"
             exit 0
           fi
-          git commit --trailer "Co-authored-by: Cursor <cursoragent@cursor.com>" -m "Rebuild Hilburn dist for roster department/sub-department lists."
+          git commit --trailer "Co-authored-by: Cursor <cursoragent@cursor.com>" -m "Rebuild Hilburn dist for apihilburn.insourceit.cc"
           git push
