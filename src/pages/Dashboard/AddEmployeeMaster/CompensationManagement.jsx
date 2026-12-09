@@ -15,6 +15,7 @@ import { banks } from "@utils/banks";
 import { calculateCompensationSummary } from "@utils/compensationCalculations";
 import AllowancesService from "@services/AllowancesService";
 import { listAssignedAllowances } from "@services/AssignSalaryComponentService";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
 
 // Utility: safely parse a numeric string to Number, treating empty/invalid as 0.
 const toNumber = (val) => {
@@ -63,14 +64,15 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
   const { formData, updateFormData, errors, clearFieldError, hilburnHr } =
     useEmployeeForm();
 
-  // Hilburn HR pack: no Sports Fund; allowance add-on instead
+  // Hilburn: hide Sports Fund (pack flag OR Hilburn API/host).
+  const hilburnMode = !!hilburnHr || isHilburnTenantHost();
   const companyId = formData.organization?.company;
   const employeeId = formData.personal?.id;
   const [companyAllowances, setCompanyAllowances] = useState([]);
   const prefilledForRef = useRef(null);
 
   useEffect(() => {
-    if (!hilburnHr || !companyId) {
+    if (!hilburnMode || !companyId) {
       setCompanyAllowances([]);
       return;
     }
@@ -85,11 +87,11 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
     return () => {
       cancelled = true;
     };
-  }, [hilburnHr, companyId]);
+  }, [hilburnMode, companyId]);
 
   // When editing, pre-fill the allowance already assigned for the current month
   useEffect(() => {
-    if (!hilburnHr || !employeeId) return;
+    if (!hilburnMode || !employeeId) return;
     if (prefilledForRef.current === String(employeeId)) return;
     prefilledForRef.current = String(employeeId);
     const now = new Date();
@@ -107,7 +109,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
         });
       })
       .catch(() => {});
-  }, [hilburnHr, employeeId, updateFormData]);
+  }, [hilburnMode, employeeId, updateFormData]);
 
   const [openSections, setOpenSections] = useState({
     salary: true,
@@ -153,9 +155,9 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
       monthlyBonus: monthlyBonusNum,
       sportsFundPercentage: sportsFundPctNum,
       staffFundAmount: staffFundAmountNum,
-      skipSportsFund: hilburnHr,
+      skipSportsFund: hilburnMode,
     }),
-    [basicSalaryNum, monthlyBonusNum, sportsFundPctNum, staffFundAmountNum, hilburnHr]
+    [basicSalaryNum, monthlyBonusNum, sportsFundPctNum, staffFundAmountNum, hilburnMode]
   );
 
   return (
@@ -244,7 +246,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                       <p className="text-xs text-gray-500 mt-1">Auto-calculated for overview. Not editable.</p>
                     </div>
 
-                    {!hilburnHr && (
+                    {!hilburnMode && (
                     <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Sports Fund (%)</label>
@@ -279,7 +281,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                     </div>
                     )}
 
-                    {hilburnHr && (
+                    {hilburnMode && (
                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">Allowance</label>
@@ -331,7 +333,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
 
                     <div className="mt-4">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Remaining Total Salary <span className="text-xs text-gray-500 font-normal">{hilburnHr ? "(after Staff Fund)" : "(after Sports & Staff Fund)"}</span>
+                        Remaining Total Salary <span className="text-xs text-gray-500 font-normal">{hilburnMode ? "(after Staff Fund)" : "(after Sports & Staff Fund)"}</span>
                       </label>
                       <div className="relative">
                         <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-emerald-600" />
@@ -344,7 +346,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                         />
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        {hilburnHr
+                        {hilburnMode
                           ? `= Total Salary − Staff Fund  (${formatMoney(totalSalary)} − ${formatMoney(staffFundAmountNum)})`
                           : `= Total Salary − Sports Fund − Staff Fund  (${formatMoney(totalSalary)} − ${formatMoney(sportsFundAmount)} − ${formatMoney(staffFundAmountNum)})`}
                       </p>

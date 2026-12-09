@@ -14,6 +14,8 @@ import {
 import employeeService from "@services/EmployeeDataService";
 import { fetchCompanies } from "@services/ApiDataService";
 import { assignAllowance } from "@services/AssignSalaryComponentService";
+import { usesHilburnHrMode } from "@utils/hilburnHr";
+import { useAuth } from "../../../contexts/AuthContext";
 import Swal from "sweetalert2";
 import { Download, Upload } from "lucide-react";
 
@@ -43,6 +45,7 @@ const EmployeeMaster = () => {
   const [activeCategory, setActiveCategory] = useState("personal");
   const {
     formData,
+    updateFormData,
     setFormErrors,
     setIsSubmitting,
     clearForm,
@@ -64,10 +67,24 @@ const EmployeeMaster = () => {
   const selectedCompany = companies.find(
     (c) => selectedCompanyId && String(c.id) === String(selectedCompanyId)
   );
-  const hilburnPackOn = packOn(selectedCompany, "hilburn_hr");
+  const { user: authUser } = useAuth() || {};
+  const hilburnPackOn = usesHilburnHrMode({
+    company: selectedCompany,
+    user: authUser,
+  });
   useEffect(() => {
     setHilburnHr(hilburnPackOn);
   }, [hilburnPackOn, setHilburnHr]);
+
+  useEffect(() => {
+    if (!hilburnPackOn) return;
+    if (
+      formData.compensation?.sportsFundPercentage !== "" &&
+      formData.compensation?.sportsFundPercentage != null
+    ) {
+      updateFormData("compensation", { sportsFundPercentage: "" });
+    }
+  }, [hilburnPackOn, formData.compensation?.sportsFundPercentage, updateFormData]);
   const educationPacks = {
     qualifications: packOn(selectedCompany, "qualifications"),
     following: packOn(selectedCompany, "following_qualifications"),
@@ -214,12 +231,16 @@ const EmployeeMaster = () => {
 
     // Hilburn: do not write Sports Fund values
     let allEmployeeData = submitted;
-    if (hilburnHr) {
+    // Always strip Sports Fund on Hilburn (host/API or pack flag).
+    if (hilburnHr || usesHilburnHrMode({ company: selectedCompany, user: authUser })) {
       const {
         sportsFundPercentage: _omitSports,
         ...compensationRest
       } = submitted.compensation || {};
-      allEmployeeData = { ...submitted, compensation: compensationRest };
+      allEmployeeData = {
+        ...submitted,
+        compensation: { ...compensationRest, sportsFundPercentage: "" },
+      };
     }
 
     try {

@@ -7,8 +7,10 @@ import Swal from "sweetalert2";
 import ReportService from "../../services/ReportService";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
 
 const NOTES_ARRAY = [5000, 1000, 500, 100, 50, 20, 10, 5, 2, 1];
+const hideSportsFund = () => isHilburnTenantHost();
 
 const Reports = () => {
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));
@@ -226,12 +228,14 @@ const Reports = () => {
   const monthLabel = months.find(m => m.value === selectedMonth)?.label || selectedMonth;
 
   const generateSalaryAllowanceTotalData = () => {
+    const skipSports = hideSportsFund();
     const headers = [
       "Employee Name", "Date Joined",
       "Salary", "Allowance", "Gross Salary",
       "Nopay (Sch 02)", "Salary Advance (Sch 03)",
       "Loan Installment (Sch 04)", "Loan Interest (Sch 04)",
-      "Sports Fund (Sch 05)", "EPF 8% (Sch 06)", "Staff Fund (Sch 07)", "Other Deduction (Sch 08)",
+      ...(skipSports ? [] : ["Sports Fund (Sch 05)"]),
+      "EPF 8% (Sch 06)", "Staff Fund (Sch 07)", "Other Deduction (Sch 08)",
       "Total Deductions", "Net Pay"
     ];
     const totals = new Array(headers.length).fill(0);
@@ -241,10 +245,11 @@ const Reports = () => {
         fmt(e.salary_component), fmt(e.allowance_component), fmt(e.gross_salary),
         fmt(e.no_pay_amount), fmt(e.salary_advance),
         fmt(e.loan_installment), fmt(e.loan_interest),
-        fmt(e.sports_fund), fmt(e.epf_8), fmt(e.staff_fund), fmt(e.other_deduction),
+        ...(skipSports ? [] : [fmt(e.sports_fund)]),
+        fmt(e.epf_8), fmt(e.staff_fund), fmt(e.other_deduction),
         fmt(e.total_report_deductions), fmt(e.total_report_net)
       ];
-      [2,3,4,5,6,7,8,9,10,11,12,13,14].forEach(i => { totals[i] += parseFloat(row[i]); });
+      for (let i = 2; i < row.length; i++) totals[i] += parseFloat(row[i]);
       return row;
     });
     const footer = ["TOTAL", "", ...totals.slice(2).map(t => t.toFixed(2))];
@@ -277,12 +282,14 @@ const Reports = () => {
   };
 
   const generateAllowanceScheduleData = () => {
+    const skipSports = hideSportsFund();
     const headers = [
       "Employee Name", "Date Joined",
       "Allowance", "Gross Salary",
       "Nopay (Sch 02)", "Salary Advance (Sch 03)",
       "Loan Installment (Sch 04)", "Loan Interest (Sch 04)",
-      "Sports Fund (Sch 05)", "Staff Fund (Sch 07)", "Other Deduction (Sch 08)",
+      ...(skipSports ? [] : ["Sports Fund (Sch 05)"]),
+      "Staff Fund (Sch 07)", "Other Deduction (Sch 08)",
       "Total Deductions", "Net Salary"
     ];
     const totals = new Array(headers.length).fill(0);
@@ -292,10 +299,11 @@ const Reports = () => {
         fmt(e.allowance_component), fmt(e.allowance_gross),
         fmt(e.bonus_no_pay), fmt(e.salary_advance),
         fmt(e.loan_on_bonus), fmt(e.loan_interest),
-        fmt(e.sports_fund), fmt(e.staff_fund), fmt(e.allowance_other_deductions ?? e.other_deduction),
+        ...(skipSports ? [] : [fmt(e.sports_fund)]),
+        fmt(e.staff_fund), fmt(e.allowance_other_deductions ?? e.other_deduction),
         fmt(e.allowance_deductions), fmt(e.allowance_net)
       ];
-      [2,3,4,5,6,7,8,9,10,11,12].forEach(i => { totals[i] += parseFloat(row[i]); });
+      for (let i = 2; i < row.length; i++) totals[i] += parseFloat(row[i]);
       return row;
     });
     const footer = ["TOTAL", "", ...totals.slice(2).map(t => t.toFixed(2))];
@@ -502,34 +510,47 @@ const Reports = () => {
   const generateSchedule07aStaffFundDetailData = () => {
     const data = scheduleReportData?.staff_fund_detail_07a;
     if (!data?.employees?.length) {
-      return { headers: ["Period", "Staff Fund", "Sports Fund", "Total"], rows: [], multiSections: [] };
+      return { headers: hideSportsFund() ? ["Period", "Staff Fund", "Total"] : ["Period", "Staff Fund", "Sports Fund", "Total"], rows: [], multiSections: [] };
     }
 
-    const empHeaders = ["Period", "Staff Fund", "Sports Fund", "Total"];
-    const erHeaders = ["Period", "Staff Fund", "Sports Fund", "Total"];
+    const skipSports = hideSportsFund();
+    const empHeaders = skipSports ? ["Period", "Staff Fund", "Total"] : ["Period", "Staff Fund", "Sports Fund", "Total"];
+    const erHeaders = empHeaders;
     const multiSections = [];
 
     data.employees.forEach(emp => {
       multiSections.push({
         title: `${emp.employee_name} — FY ${data.fiscal_year} | Joined: ${emp.date_joined} | Resigned: ${emp.date_resigned} | Service: ${emp.period_of_service}`,
         headers: ["Employee Contribution", ...empHeaders],
-        rows: [
-          ...emp.employee_rows.map(r => [r.period, fmt(r.employee_staff), fmt(r.employee_sports), fmt(r.employee_total)]),
-          [emp.employee_footer.period, fmt(emp.employee_footer.employee_staff), fmt(emp.employee_footer.employee_sports), fmt(emp.employee_footer.employee_total)],
-        ],
+        rows: skipSports
+          ? [
+              ...emp.employee_rows.map(r => [r.period, fmt(r.employee_staff), fmt(r.employee_total)]),
+              [emp.employee_footer.period, fmt(emp.employee_footer.employee_staff), fmt(emp.employee_footer.employee_total)],
+            ]
+          : [
+              ...emp.employee_rows.map(r => [r.period, fmt(r.employee_staff), fmt(r.employee_sports), fmt(r.employee_total)]),
+              [emp.employee_footer.period, fmt(emp.employee_footer.employee_staff), fmt(emp.employee_footer.employee_sports), fmt(emp.employee_footer.employee_total)],
+            ],
       });
       multiSections.push({
         title: `${emp.employee_name} — Employer Contribution`,
         headers: erHeaders,
-        rows: [
-          ...emp.employee_rows.map(r => [r.period, fmt(r.employer_staff), fmt(r.employer_sports), fmt(r.employer_total)]),
-          [emp.employer_footer.period, fmt(emp.employer_footer.employer_staff), fmt(emp.employer_footer.employer_sports), fmt(emp.employer_footer.employer_total)],
-        ],
+        rows: skipSports
+          ? [
+              ...emp.employee_rows.map(r => [r.period, fmt(r.employer_staff), fmt(r.employer_total)]),
+              [emp.employer_footer.period, fmt(emp.employer_footer.employer_staff), fmt(emp.employer_footer.employer_total)],
+            ]
+          : [
+              ...emp.employee_rows.map(r => [r.period, fmt(r.employer_staff), fmt(r.employer_sports), fmt(r.employer_total)]),
+              [emp.employer_footer.period, fmt(emp.employer_footer.employer_staff), fmt(emp.employer_footer.employer_sports), fmt(emp.employer_footer.employer_total)],
+            ],
       });
       multiSections.push({
         title: `${emp.employee_name} — Total Contribution`,
-        headers: ["Staff Fund", "Sports Fund", "Grand Total"],
-        rows: [[fmt(emp.grand_total.staff), fmt(emp.grand_total.sports), fmt(emp.grand_total.total)]],
+        headers: skipSports ? ["Staff Fund", "Grand Total"] : ["Staff Fund", "Sports Fund", "Grand Total"],
+        rows: skipSports
+          ? [[fmt(emp.grand_total.staff), fmt(emp.grand_total.total)]]
+          : [[fmt(emp.grand_total.staff), fmt(emp.grand_total.sports), fmt(emp.grand_total.total)]],
       });
     });
 
@@ -583,7 +604,7 @@ const Reports = () => {
       ["Salary Advance", fmt(0), fmt(advance), fmt(advance)],
       ["Loan Installment", fmt(sumField('loan_on_basic')), fmt(sumField('loan_on_bonus')), fmt(loanInst)],
       ["Loan Interest", fmt(0), fmt(loanInt), fmt(loanInt)],
-      ["Sports Fund", fmt(0), fmt(sports), fmt(sports)],
+      ...(hideSportsFund() ? [] : [["Sports Fund", fmt(0), fmt(sports), fmt(sports)]]),
       ["Staff Fund", fmt(0), fmt(staff), fmt(staff)],
       ["EPF 8%", fmt(epf8), fmt(0), fmt(epf8)],
       ["Total Deductions", fmt(epf8 + basicNp + sumField('loan_on_basic')), fmt(totalDed - epf8 - basicNp - sumField('loan_on_basic')), fmt(totalDed)],
@@ -1255,6 +1276,7 @@ import Swal from "sweetalert2";
 import ReportService from "../../services/ReportService";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
 
 const Reports = () => {
   const [selectedMonth, setSelectedMonth] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));

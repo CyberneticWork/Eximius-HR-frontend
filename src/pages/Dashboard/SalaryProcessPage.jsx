@@ -18,6 +18,9 @@ import * as DeductionService from "@services/DeductionService";
 import ImportExcelModal from "@dashboard/ImportExcelModal";
 import Swal from "sweetalert2";
 import EmployeeSalaryCard from "../../components/EmployeeSalaryCard";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
+
+const hideSportsFund = () => isHilburnTenantHost();
 
 const STORAGE_KEY = "processedSalaryData";
 
@@ -455,7 +458,9 @@ const SalaryProcessPage = () => {
       { label: "Half Day Penalty (Late)", amount: Number(breakdown.half_day_deduction || 0) },
       { label: "Early Out No Pay Deduction", amount: Number(breakdown.early_out_nopay_deduction || 0) }, 
       { label: "Loan Interest", amount: loanInterest },
-      { label: "Sports Fund", amount: Number(breakdown.sports_fund_deduction || 0) },
+      ...(hideSportsFund()
+        ? []
+        : [{ label: "Sports Fund", amount: Number(breakdown.sports_fund_deduction || 0) }]),
       { label: "Staff Fund", amount: Number(breakdown.staff_fund_deduction || 0) },
       ...(loanTarget === 'bonus' && loanPrincipal > 0 ? [{ label: "Loan Installment (Principal)", amount: loanPrincipal }] : []),
       ...customDeductionsList 
@@ -479,7 +484,9 @@ const SalaryProcessPage = () => {
       { label: "Saturday No-Pay Deduction", amount: Number(breakdown.saturday_nopay_deduction || 0) },
       // --------------------------------------------------------
       ...(loanBonusInterest > 0 ? [{ label: "Loan Interest → Monthly Bonus", amount: loanBonusInterest }] : []),
-      { label: "Sports Fund", amount: Number(breakdown.sports_fund_deduction || 0) },
+      ...(hideSportsFund()
+        ? []
+        : [{ label: "Sports Fund", amount: Number(breakdown.sports_fund_deduction || 0) }]),
       { label: "Staff Fund", amount: Number(breakdown.staff_fund_deduction || 0) },
       ...(loanBonusPrincipal > 0 ? [{ label: "Loan Installment (Principal) → Monthly Bonus", amount: loanBonusPrincipal }] : []),
       ...(salaryAdvanceBonus > 0 ? [{ label: "Salary Advance → Monthly Bonus", amount: salaryAdvanceBonus }] : []),

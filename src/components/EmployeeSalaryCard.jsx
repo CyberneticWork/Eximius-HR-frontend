@@ -1,5 +1,6 @@
 import React from "react";
 import { Download } from "lucide-react";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
 
 const formatMoney = (value) =>
   Number(value || 0).toLocaleString("en-US", {
@@ -193,7 +194,9 @@ const EmployeeSalaryCard = ({ employee, empId, isSelected, onSelect, onDownload 
       amount: Number(d.amount) || 0,
       hint: d.category || "General",
     })),
-    { label: "Sports Fund", amount: sportsFund },
+    ...(isHilburnTenantHost()
+      ? []
+      : [{ label: "Sports Fund", amount: sportsFund }]),
     { label: "Staff Fund", amount: staffFund },
     ...(loanBonusInterest > 0
       ? [{ label: "Loan Interest → Monthly Bonus", amount: loanBonusInterest }]
