@@ -275,10 +275,14 @@ export default function HikvisionDevicePanel({ companies = [] }) {
               "https://apihilburn.insourceit.cc"
             );
           const punchesUrl = rewriteHilburnHost(punches);
-          const cloudBase = rewriteHilburnHost(cfg?.cloud?.public_api_url || "");
+          let cloudBase = rewriteHilburnHost(cfg?.cloud?.public_api_url || "");
+          if (!cloudBase || /hilburn\.cyberneticde\.site/i.test(cloudBase)) {
+            cloudBase = "https://apihilburn.insourceit.cc";
+          }
+          const devicePort = Number(cfg?.device?.port || 80) || 80;
           const envText = [
             `DEVICE_IP=${cfg?.device?.ip || ""}`,
-            `DEVICE_PORT=${Number(cfg?.device?.port || 80) === 80 ? 443 : cfg?.device?.port}`,
+            `DEVICE_PORT=${devicePort}`,
             `DEVICE_USER=${cfg?.device?.username || "admin"}`,
             `DEVICE_PASSWORD=${cfg?.device?.password || ""}`,
             `CLOUD_PUNCHES_URL=${punchesUrl}`,
