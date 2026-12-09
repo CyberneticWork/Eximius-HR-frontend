@@ -198,7 +198,7 @@ export default function CyberneticAdminPage() {
         text:
           err?.response?.data?.message ||
           err?.message ||
-          "The API did not return the company list. Check apiurbanhr is Laravel /api, not the welcome page.",
+          "The API did not return the company list. Check apiexihr.insourceit.cc is Laravel /api, not the welcome page.",
       });
     }
   };

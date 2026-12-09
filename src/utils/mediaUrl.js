@@ -16,12 +16,30 @@ export function mediaOrigin() {
     .replace(/\/index\.php$/i, "");
 }
 
-/** Remap legacy Hilburn API hosts after the apihilburn.insourceit.cc move. */
+/**
+ * Remap legacy tenant API hosts (cyberneticde / old Urban Eximius) onto the live API
+ * baked into this frontend (apiexihr.insourceit.cc for Eximius).
+ */
 export function remapLegacyMediaHost(url) {
   const value = String(url || "");
   if (!value) return value;
+  const live = mediaOrigin() || "https://apiexihr.insourceit.cc";
   try {
     return value
+      // Eximius / ExiHR (and prior Urban host used on Eximius)
+      .replace(
+        /https?:\/\/(api)?(exihr|eximius|urbanhr)\.cyberneticde\.site/gi,
+        live
+      )
+      .replace(
+        /https?:\/\/api(exihr|urbanhr)\.(cyberneticde\.site|insourceit\.cc)/gi,
+        live
+      )
+      .replace(
+        /https?:\/\/apiexihr\.insourceit\.cc\/index\.php(?=\/storage\/)/gi,
+        live
+      )
+      // Hilburn leftovers that may still be stored in media URLs
       .replace(
         /https?:\/\/(api)?hilburn\.cyberneticde\.site/gi,
         "https://apihilburn.insourceit.cc"
@@ -41,7 +59,7 @@ function isFirebaseStorageUrl(url) {
   );
 }
 
-/** Proxy Firebase files through the Hilburn API (avoids browser 402/CORS on direct GCS links). */
+/** Proxy Firebase files through the live API (avoids browser 402/CORS on direct GCS links). */
 export function firebaseProxyUrl(url) {
   const value = remapLegacyMediaHost(String(url || "").trim());
   if (!value || !isFirebaseStorageUrl(value)) return value;

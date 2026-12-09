@@ -269,15 +269,32 @@ export default function HikvisionDevicePanel({ companies = [] }) {
         cancelButtonText: "Close",
       }).then((r) => {
         if (r.isConfirmed) {
-          const rewriteHilburnHost = (url) =>
-            String(url || "").replace(
-              /https?:\/\/(api)?hilburn\.cyberneticde\.site/gi,
-              "https://apihilburn.insourceit.cc"
-            );
-          const punchesUrl = rewriteHilburnHost(punches);
-          let cloudBase = rewriteHilburnHost(cfg?.cloud?.public_api_url || "");
-          if (!cloudBase || /hilburn\.cyberneticde\.site/i.test(cloudBase)) {
-            cloudBase = "https://apihilburn.insourceit.cc";
+          // Eximius live API — rewrite retired cyberneticde / Urban hosts used on older Eximius deploys.
+          const liveApi =
+            String(
+              (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_BASE_URL) ||
+                "https://apiexihr.insourceit.cc"
+            )
+              .replace(/\/index\.php$/i, "")
+              .replace(/\/$/, "") || "https://apiexihr.insourceit.cc";
+          const rewriteCloudHost = (url) =>
+            String(url || "")
+              .replace(
+                /https?:\/\/(api)?(hilburn|exihr|eximius|urbanhr)\.cyberneticde\.site/gi,
+                liveApi
+              )
+              .replace(
+                /https?:\/\/api(hilburn|exihr|urbanhr)\.(cyberneticde\.site|insourceit\.cc)/gi,
+                liveApi
+              );
+          const punchesUrl = rewriteCloudHost(punches);
+          let cloudBase = rewriteCloudHost(cfg?.cloud?.public_api_url || "");
+          if (
+            !cloudBase ||
+            /(hilburn|exihr|eximius|urbanhr)\.cyberneticde\.site/i.test(cloudBase) ||
+            /apiurbanhr\./i.test(cloudBase)
+          ) {
+            cloudBase = liveApi;
           }
           const devicePort = Number(cfg?.device?.port || 80) || 80;
           const envText = [

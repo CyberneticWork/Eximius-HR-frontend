@@ -1,6 +1,14 @@
 import axios from "@utils/axios";
+import config from "../config";
 
 let configuredCache = null;
+
+function liveApiHost() {
+  return String(config?.apiBaseUrl || import.meta.env.VITE_API_BASE_URL || "https://apiexihr.insourceit.cc")
+    .replace(/\/index\.php$/i, "")
+    .replace(/\/$/, "")
+    .replace(/^https?:\/\//i, "");
+}
 
 export async function isFirebaseConfigured() {
   if (configuredCache !== null) {
@@ -17,12 +25,13 @@ export async function isFirebaseConfigured() {
 
 function uploadNetworkHint(err) {
   const msg = String(err?.message || "");
+  const host = liveApiHost() || "apiexihr.insourceit.cc";
   if (err?.response) return "";
   if (/timeout/i.test(msg)) {
-    return " Upload timed out — try a smaller image, or check that apihilburn.insourceit.cc can reach Firebase.";
+    return ` Upload timed out — try a smaller image, or check that ${host} can reach Firebase.`;
   }
   if (/Network Error/i.test(msg)) {
-    return " Check you are on the live Hilburn site (API apihilburn.insourceit.cc), not an old cyberneticde host, then hard-refresh and sign in again.";
+    return ` Check you are on the live ExiHR site (API ${host}), not an old cyberneticde / urbanhr host, then hard-refresh and sign in again.`;
   }
   return "";
 }
