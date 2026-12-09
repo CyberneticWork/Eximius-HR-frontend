@@ -25,15 +25,10 @@ import {
 import { useEmployeeForm } from "@contexts/EmployeeFormContext";
 import FieldError from "@components/ErrorMessage/FieldError";
 import DatePickerInput from "../../../components/DatePickerInput";
+import { usesHilburnHrMode } from "@utils/hilburnHr";
 
 const sameId = (a, b) =>
   a !== "" && a != null && b !== "" && b != null && String(a) === String(b);
-
-const usesHilburnHr = (company) =>
-  !!(
-    company?.process_config?.hilburn_hr?.enabled ||
-    company?.process_config?.hilburn_hr === true
-  );
 
 const OrganizationDetails = ({ onNext, onPrevious }) => {
   const { formData, updateFormData, errors, clearFieldError } =
@@ -643,7 +638,8 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
               );
               const showBranch =
                 !!formData.organization.company &&
-                (usesHilburnHr(selectedCompany) || branches.length > 0);
+                (usesHilburnHrMode({ company: selectedCompany }) ||
+                  branches.length > 0);
               if (!showBranch) return null;
               return (
                 <div className="mb-4">

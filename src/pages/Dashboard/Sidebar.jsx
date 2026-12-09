@@ -28,6 +28,7 @@ import config from "@src/config";
 import { mediaUrl } from "../../utils/mediaUrl";
 import { fetchCompanies } from "../../services/ApiDataService";
 import BrandLogo from "../../components/BrandLogo";
+import { isHilburnTenantHost } from "@utils/hilburnHr";
 
 const Sidebar = ({
   user,
@@ -247,7 +248,10 @@ const Sidebar = ({
     const isAdmin =
       String(user?.role || "").toLowerCase() === "admin" || !!user?.is_super_admin;
 
-    const hilburnPackOn = !!user?.company_features?.hilburn_hr || !!user?.is_super_admin;
+    const hilburnPackOn =
+      !!user?.company_features?.hilburn_hr ||
+      !!user?.is_super_admin ||
+      isHilburnTenantHost();
     const hilburnPackItems = [
       "newRecruitmentReport",
       "resignationListReport",

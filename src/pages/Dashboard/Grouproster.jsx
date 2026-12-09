@@ -27,12 +27,7 @@ import { toast } from "react-toastify";
 import axios from "@utils/axios";
 import DatePickerInput from "@components/DatePickerInput";
 import { format, parseISO } from "date-fns";
-
-const usesHilburnHr = (company) =>
-  !!(
-    company?.process_config?.hilburn_hr?.enabled ||
-    company?.process_config?.hilburn_hr === true
-  );
+import { usesHilburnHrMode } from "@utils/hilburnHr";
 
 const RosterManagementSystem = () => {
   const [dateFrom, setDateFrom] = useState("");
@@ -262,7 +257,7 @@ const RosterManagementSystem = () => {
   );
   const showBranchFilter =
     !!selectedCompany &&
-    (usesHilburnHr(selectedCompanyObj) || branches.length > 0);
+    (usesHilburnHrMode({ company: selectedCompanyObj }) || branches.length > 0);
 
   const filteredDepartments = useMemo(
     () =>
