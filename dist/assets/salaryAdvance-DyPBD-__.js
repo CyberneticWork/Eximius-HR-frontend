@@ -1,0 +1,1 @@
+function c(...n){const a=n.map(r=>String(r||"").toLowerCase()).join(" ").trim();if(!a)return!1;const e=a.replace(/[\s_-]+/g,"");return["advance","salaryadvance","advancesalary"].includes(e)||e.includes("salaryadvance")||e.includes("advancesalary")?!0:/\badvance\b/.test(a)}export{c as l};
