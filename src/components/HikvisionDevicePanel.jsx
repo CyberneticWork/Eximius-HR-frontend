@@ -269,13 +269,20 @@ export default function HikvisionDevicePanel({ companies = [] }) {
         cancelButtonText: "Close",
       }).then((r) => {
         if (r.isConfirmed) {
+          const rewriteHilburnHost = (url) =>
+            String(url || "").replace(
+              /https?:\/\/(api)?hilburn\.cyberneticde\.site/gi,
+              "https://apihilburn.insourceit.cc"
+            );
+          const punchesUrl = rewriteHilburnHost(punches);
+          const cloudBase = rewriteHilburnHost(cfg?.cloud?.public_api_url || "");
           const envText = [
             `DEVICE_IP=${cfg?.device?.ip || ""}`,
             `DEVICE_PORT=${Number(cfg?.device?.port || 80) === 80 ? 443 : cfg?.device?.port}`,
             `DEVICE_USER=${cfg?.device?.username || "admin"}`,
             `DEVICE_PASSWORD=${cfg?.device?.password || ""}`,
-            `CLOUD_PUNCHES_URL=${punches}`,
-            `CLOUD_BASE_URL=${cfg?.cloud?.public_api_url || ""}`,
+            `CLOUD_PUNCHES_URL=${punchesUrl}`,
+            `CLOUD_BASE_URL=${cloudBase}`,
             cfg?.cloud?.secret_header ? `HIKVISION_SECRET=${cfg.cloud.secret_header}` : "",
             "POLL_SECONDS=60",
             "LOOKBACK_MINUTES=180",

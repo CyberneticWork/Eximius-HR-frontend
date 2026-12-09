@@ -116,6 +116,7 @@ const emptyForm = {
   salary_advance_percent: 50,
   salary_advance_hr_deduct_from: "bonus",
   reland_excel_import: false,
+  hilburn_hr: false,
   qualifications: false,
   ol_results: false,
   al_results: false,
@@ -282,6 +283,10 @@ export default function CyberneticAdminPage() {
         company.process_config?.reland_excel_import?.enabled ??
         company.process_config?.reland_excel_import
       ),
+      hilburn_hr: !!(
+        company.process_config?.hilburn_hr?.enabled ??
+        company.process_config?.hilburn_hr
+      ),
       qualifications: !!(
         company.process_config?.qualifications?.enabled ??
         company.process_config?.qualifications
@@ -348,6 +353,7 @@ export default function CyberneticAdminPage() {
             hr_deduct_from: form.salary_advance_hr_deduct_from === "basic" ? "basic" : "bonus",
           },
           reland_excel_import: { enabled: !!form.reland_excel_import },
+          hilburn_hr: { enabled: !!form.hilburn_hr },
           qualifications: { enabled: !!form.qualifications },
           ol_results: { enabled: !!form.ol_results },
           al_results: { enabled: !!form.al_results },
@@ -1089,6 +1095,22 @@ export default function CyberneticAdminPage() {
                 <span className="font-semibold text-slate-900">Reland fingerprint Excel import</span>
                 <span className="block text-xs text-slate-600 mt-0.5">
                   Unchecked hides Reland import on Time Card. Allow HR to upload Reland Raw Clock-InOut Log.xls and write those punches as time cards for this company only.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/40 p-3 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={!!form.hilburn_hr}
+                onChange={(e) => setForm({ ...form, hilburn_hr: e.target.checked })}
+              />
+              <span>
+                <span className="font-semibold text-slate-900">Hilburn HR amendments</span>
+                <span className="block text-xs text-slate-600 mt-0.5">
+                  Enables Branch Master, Hilburn employee export presets, New Recruitment / Resignation / Birthday reports,
+                  roster Branch selection, import Branch column, and Compensation without Sports Funds plus an allowance add-on.
+                  After enabling, grant those modules in Access Control.
                 </span>
               </span>
             </label>

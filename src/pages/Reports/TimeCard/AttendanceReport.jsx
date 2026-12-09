@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import Swal from "sweetalert2";
 import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 import DatePickerInput from "@components/DatePickerInput";
 
 const AttendanceReport = ({ employeeProfile }) => {
@@ -392,94 +394,85 @@ const AttendanceReport = ({ employeeProfile }) => {
     };
     */
 
-  const exportToExcel = async () => {
-    // 1. අනිවාර්යයෙන්ම Date හෝ Month තෝරලා තියෙන්න ඕනේ
+  // ---- Whole report (Excel + PDF) — selected period + company, under attendanceReport ACL ----
+  const validatePeriod = () => {
     if (reportType === "date" && !date) {
-      Swal.fire({
-        icon: "warning",
-        title: "Date Required",
-        text: "Please select a date first",
-        confirmButtonColor: "#3b82f6",
-      });
-      return;
+      Swal.fire({ icon: "warning", title: "Date Required", text: "Please select a date first", confirmButtonColor: "#3b82f6" });
+      return false;
     }
-
     if (reportType === "month" && !month) {
-      Swal.fire({
-        icon: "warning",
-        title: "Month Required",
-        text: "Please select a month first",
-        confirmButtonColor: "#3b82f6",
-      });
-      return;
+      Swal.fire({ icon: "warning", title: "Month Required", text: "Please select a month first", confirmButtonColor: "#3b82f6" });
+      return false;
     }
-
-    // 2. Export කරන්න Data තියෙනවද කියලා බලනවා
+    if (reportType === "range" && (!fromDate || !toDate)) {
+      Swal.fire({ icon: "warning", title: "Date Range Required", text: "Please select from and to dates", confirmButtonColor: "#3b82f6" });
+      return false;
+    }
     if (data.length === 0) {
-      Swal.fire({
-        icon: "info",
-        title: "No Data",
-        text: "Generate the report first to export",
-        confirmButtonColor: "#3b82f6",
-      });
-      return;
+      Swal.fire({ icon: "info", title: "No Data", text: "Generate the report first to export", confirmButtonColor: "#3b82f6" });
+      return false;
     }
+    return true;
+  };
+
+  const periodLabel = () =>
+    reportType === "date" ? date : reportType === "range" ? `${fromDate}_to_${toDate}` : month;
+
+  const companyLabel = () => {
+    const c = companies.find((row) => String(row.id) === String(selectedCompany));
+    return c ? c.company_label || c.display_name || c.name : "All Companies";
+  };
+
+  const collectWholeReportRows = async () => {
+    let allData = [];
+    let currentPage = 1;
+    let lastPage = 1;
+    const apiParams = {
+      per_page: 100,
+      search,
+      company_id: selectedCompany || undefined,
+      department_id: selectedDepartment || undefined,
+      employee_category: employeeCategory || undefined,
+      holiday_worked: isHolidayWorked ? 1 : 0,
+    };
+    do {
+      const res =
+        reportType === "date"
+          ? await getAttendanceRecords({ ...apiParams, date, page: currentPage })
+          : reportType === "range"
+          ? await getDateRangeAttendanceRecords({ ...apiParams, from_date: fromDate, to_date: toDate, page: currentPage })
+          : await getMonthlyAttendanceRecords({ ...apiParams, month, page: currentPage });
+      allData = allData.concat(res.data || []);
+      lastPage = res.last_page || 1;
+      currentPage++;
+    } while (currentPage <= lastPage);
+    return allData;
+  };
+
+  const exportToExcel = async () => {
+    if (!validatePeriod()) return;
 
     try {
       setExporting(true);
+      const allData = await collectWholeReportRows();
 
-      let allData = [];
-      let currentPage = 1;
-      let lastPage = 1;
-
-      // 🔥 3. Backend එකට යවන Parameters (අලුත් Category Filter එකත් එක්ක)
-      const apiParams = {
-        per_page: 100, // Excel එකට ගද්දි එක පාර ගොඩක් ගන්න 100 දැම්මා
-        search,
-        company_id: selectedCompany || undefined,
-        department_id: selectedDepartment || undefined,
-        employee_category: employeeCategory || undefined, // මෙන්න අලුත් Filter එක
-        holiday_worked: isHolidayWorked ? 1 : 0,
-      };
-
-      // 4. හැම පිටුවකම තියෙන Data ටික එකතු කරගන්නවා (Loop එකක් හරහා)
-      do {
-        const res =
-          reportType === "date"
-            ? await getAttendanceRecords({ ...apiParams, date, page: currentPage })
-            : await getMonthlyAttendanceRecords({ ...apiParams, month, page: currentPage });
-
-        allData = allData.concat(res.data || []);
-        lastPage = res.last_page || 1;
-        currentPage++;
-      } while (currentPage <= lastPage);
-
-      // 5. Data මුකුත් ආවේ නැත්නම් නවත්තනවා
       if (allData.length === 0) {
-        Swal.fire({
-          icon: "info",
-          title: "No Records",
-          text: "No data available to export",
-          confirmButtonColor: "#3b82f6",
-        });
+        Swal.fire({ icon: "info", title: "No Records", text: "No data available to export", confirmButtonColor: "#3b82f6" });
         return;
       }
 
-      // 6. Excel එකට ඕන විදිහට Data ටික ලස්සනට හදාගන්නවා
       const exportData = allData.map((r, idx) => ({
         "No.": idx + 1,
         "EMP No": r.empNo || "-",
         "Name": r.name || "-",
+        "Company CODE": r.company_code || "-",
         "Company": r.company || "-",
         "Department": r.department || "-",
         "Sub Department": r.sub_department || "-",
+        "Designation": r.designation || "-",
         "Date": r.date_label ? `${r.date || "-"} (${r.date_label})` : r.date || "-",
-        "IN Time": r.in_label
-          ? `${r.in_time || "-"} (${r.in_label})`
-          : r.in_time || "-",
-        "OUT Time": r.out_label
-          ? `${r.out_time || "-"} (${r.out_label})`
-          : r.out_time || "-",
+        "IN Time": r.in_label ? `${r.in_time || "-"} (${r.in_label})` : r.in_time || "-",
+        "OUT Time": r.out_label ? `${r.out_time || "-"} (${r.out_label})` : r.out_time || "-",
         "Status": r.status || "Present",
         "Late Day No": r.late_day_number || "-",
         "Late Action": r.is_grace_period_late ? "Pending" : r.late_policy_action || "-",
@@ -487,12 +480,10 @@ const AttendanceReport = ({ employeeProfile }) => {
         "Approval": r.is_grace_period_late ? r.approval_status || "Pending" : "-",
       }));
 
-      // 7. Excel File එක හදනවා (XLSX Library එක පාවිච්චි කරලා)
       const ws = XLSX.utils.json_to_sheet(exportData);
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Attendance Report");
+      XLSX.utils.book_append_sheet(wb, ws, "Attendance Whole Report");
 
-      // 8. Excel එකේ Columns වල පළල (Width) Auto හදාගන්නවා
       const maxWidth = exportData.reduce((w, r) => {
         Object.keys(r).forEach((key) => {
           const len = String(r[key]).length;
@@ -500,20 +491,11 @@ const AttendanceReport = ({ employeeProfile }) => {
         });
         return w;
       }, {});
+      ws["!cols"] = Object.keys(maxWidth).map((key) => ({ wch: maxWidth[key] + 2 }));
 
-      ws["!cols"] = Object.keys(maxWidth).map((key) => ({
-        wch: maxWidth[key] + 2,
-      }));
+      const companyPart = selectedCompany ? `_${companyLabel().replace(/[^\w-]+/g, "_")}` : "";
+      XLSX.writeFile(wb, `Attendance_Whole_Report_${periodLabel()}${companyPart}.xlsx`);
 
-      // 9. File එක Download කරනවා
-      XLSX.writeFile(
-        wb,
-        reportType === "date"
-          ? `Attendance_Report_${date}.xlsx`
-          : `Attendance_Report_${month}.xlsx`
-      );
-
-      // 10. Success Message එක පෙන්වනවා
       Swal.fire({
         icon: "success",
         title: "Exported Successfully",
@@ -521,9 +503,7 @@ const AttendanceReport = ({ employeeProfile }) => {
         timer: 2000,
         showConfirmButton: false,
       });
-
     } catch (e) {
-      // Error එකක් ආවොත් පෙන්වනවා
       Swal.fire({
         icon: "error",
         title: "Export Failed",
@@ -535,6 +515,67 @@ const AttendanceReport = ({ employeeProfile }) => {
     }
   };
 
+  const exportWholeReportPdf = async () => {
+    if (!validatePeriod()) return;
+    try {
+      setExporting(true);
+      const allData = await collectWholeReportRows();
+      if (!allData.length) {
+        Swal.fire({ icon: "info", title: "No Records", text: "No data available to export" });
+        return;
+      }
+      const doc = new jsPDF({ orientation: "landscape" });
+      doc.setFontSize(14);
+      doc.text("Attendance Whole Report", 14, 14);
+      doc.setFontSize(9);
+      doc.text(`Period: ${periodLabel().replace("_to_", " to ")}   |   Company: ${companyLabel()}`, 14, 20);
+      autoTable(doc, {
+        startY: 25,
+        head: [[
+          "No.",
+          "EMP No",
+          "Name",
+          "Company CODE",
+          "Department",
+          "Designation",
+          "Date",
+          "IN",
+          "OUT",
+          "Status",
+        ]],
+        body: allData.map((r, idx) => [
+          idx + 1,
+          r.empNo || "-",
+          r.name || "-",
+          r.company_code || "-",
+          r.department || "-",
+          r.designation || "-",
+          r.date || "-",
+          r.in_time || "-",
+          r.out_time || "-",
+          r.status || "Present",
+        ]),
+        styles: { fontSize: 7 },
+      });
+      const companyPart = selectedCompany ? `_${companyLabel().replace(/[^\w-]+/g, "_")}` : "";
+      doc.save(`Attendance_Whole_Report_${periodLabel()}${companyPart}.pdf`);
+      Swal.fire({
+        icon: "success",
+        title: "Exported Successfully",
+        text: `${allData.length} records exported`,
+        timer: 2000,
+        showConfirmButton: false,
+      });
+    } catch (e) {
+      Swal.fire({
+        icon: "error",
+        title: "Export Failed",
+        text: e.response?.data?.message || e.message || "Failed to export PDF",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
 
 
   const goToPage = (page) => {
@@ -563,6 +604,9 @@ const AttendanceReport = ({ employeeProfile }) => {
   const clearFilters = () => {
     setDate("");
     setMonth("");
+    setFromDate("");
+    setToDate("");
+    setEmployeeCategory("");
     setSearch("");
     setPerPage(15);
     setSelectedCompany("");
@@ -775,20 +819,29 @@ const AttendanceReport = ({ employeeProfile }) => {
             of <span className="text-blue-600">{meta.total || 0}</span> records
           </div>
 
-          <button
-            onClick={exportToExcel}
-            disabled={exporting || data.length === 0}
-            className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl shadow hover:from-green-700 hover:to-green-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm"
-          >
-            {exporting ? (
-              "Exporting..."
-            ) : (
-              <>
-                <FileSpreadsheet className="w-4 h-4" />
-                Export to Excel
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={exportToExcel}
+              disabled={exporting || data.length === 0}
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-600 to-green-700 text-white rounded-xl shadow hover:from-green-700 hover:to-green-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm"
+            >
+              {exporting ? (
+                "Exporting..."
+              ) : (
+                <>
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Export whole report (Excel)
+                </>
+              )}
+            </button>
+            <button
+              onClick={exportWholeReportPdf}
+              disabled={exporting || data.length === 0}
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-rose-600 to-red-700 text-white rounded-xl shadow hover:from-rose-700 hover:to-red-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-sm"
+            >
+              {exporting ? "Exporting..." : "Export whole report (PDF)"}
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -797,9 +850,11 @@ const AttendanceReport = ({ employeeProfile }) => {
               <tr className="bg-gradient-to-r from-slate-100 to-blue-50 border-b-2 border-slate-200">
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">EMP No</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Employee Name</th>
+                <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Company CODE</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Company</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Department</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Sub Department</th>
+                <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Designation</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">Date</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">IN Time</th>
                 <th className="text-left px-6 py-4 text-xs font-bold text-slate-700 uppercase tracking-wider">OUT Time</th>
@@ -811,7 +866,7 @@ const AttendanceReport = ({ employeeProfile }) => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="px-6 py-12 text-center">
+                  <td colSpan={12} className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center justify-center">
                       <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
                       <p className="text-slate-600 font-medium">Loading report...</p>
@@ -820,7 +875,7 @@ const AttendanceReport = ({ employeeProfile }) => {
                 </tr>
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-6 py-12 text-center">
+                  <td colSpan={12} className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center justify-center">
                       <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
                         <Users className="w-8 h-8 text-slate-400" />
@@ -834,9 +889,11 @@ const AttendanceReport = ({ employeeProfile }) => {
                   <tr key={r.id} className="hover:bg-blue-50 transition-colors">
                     <td className="px-6 py-4 text-sm font-medium text-slate-900">{r.empNo || "-"}</td>
                     <td className="px-6 py-4 text-sm text-slate-800 font-medium">{r.name || "-"}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600 font-mono">{r.company_code || "-"}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{r.company || "-"}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{r.department || "-"}</td>
                     <td className="px-6 py-4 text-sm text-slate-600">{r.sub_department || "-"}</td>
+                    <td className="px-6 py-4 text-sm text-slate-600">{r.designation || "-"}</td>
 
                     <td className="px-6 py-4">
                       <div className="text-sm text-slate-600">{r.date || "-"}</div>

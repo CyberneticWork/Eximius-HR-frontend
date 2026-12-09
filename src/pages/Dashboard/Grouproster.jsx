@@ -17,6 +17,7 @@ import {
   fetchCompanies,
   fetchDepartments,
   fetchSubDepartments,
+  fetchBranches,
   employeesBySubDepartment,
   employeesByDepartment,
   employeesByCompany,
@@ -27,12 +28,19 @@ import axios from "@utils/axios";
 import DatePickerInput from "@components/DatePickerInput";
 import { format, parseISO } from "date-fns";
 
+const usesHilburnHr = (company) =>
+  !!(
+    company?.process_config?.hilburn_hr?.enabled ||
+    company?.process_config?.hilburn_hr === true
+  );
+
 const RosterManagementSystem = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [rosterDate, setRosterDate] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCompany, setSelectedCompany] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("");
   const [selectedSubDepartment, setSelectedSubDepartment] = useState("");
   const [assignMode, setAssignMode] = useState("designation");
@@ -48,6 +56,8 @@ const RosterManagementSystem = () => {
 
   const [companies, setCompanies] = useState([]);
   const [isLoadingCompanies, setIsLoadingCompanies] = useState(false);
+  const [branches, setBranches] = useState([]);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
   const [departments, setDepartments] = useState([]);
   const [isLoadingDepartments, setIsLoadingDepartments] = useState(false);
   const [subDepartments, setSubDepartments] = useState([]);
@@ -67,6 +77,7 @@ const RosterManagementSystem = () => {
     date_from: "",
     date_to: "",
     company_id: "",
+    branch_id: "",
     department_id: "",
     employee_id: "",
   });
@@ -131,24 +142,47 @@ const RosterManagementSystem = () => {
     }
   };
 
+  const fetchBranchesData = async (companyId) => {
+    if (!companyId) {
+      setBranches([]);
+      return;
+    }
+    setIsLoadingBranches(true);
+    try {
+      const data = await fetchBranches(companyId, true);
+      setBranches(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error(err);
+      setBranches([]);
+    } finally {
+      setIsLoadingBranches(false);
+    }
+  };
+
   const fetchEmployeesData = async () => {
     try {
       setIsLoadingEmployees(true);
       let data = [];
       const orgParams = {};
       if (selectedCompany) orgParams.company_id = selectedCompany;
+      if (selectedBranch) orgParams.branch_id = selectedBranch;
       if (selectedDepartment) orgParams.department_id = selectedDepartment;
 
       if (isCompanyWise && selectedCompany) {
-        data = await employeesByCompany(selectedCompany);
+        data = await employeesByCompany(selectedCompany, {
+          branch_id: selectedBranch || undefined,
+        });
       } else if (selectedSubDepartment) {
         data = await employeesBySubDepartment(selectedSubDepartment, orgParams);
       } else if (selectedDepartment) {
         data = await employeesByDepartment(selectedDepartment, {
           company_id: selectedCompany || undefined,
+          branch_id: selectedBranch || undefined,
         });
       } else if (selectedCompany) {
-        data = await employeesByCompany(selectedCompany);
+        data = await employeesByCompany(selectedCompany, {
+          branch_id: selectedBranch || undefined,
+        });
       } else {
         data = [];
       }
@@ -198,8 +232,14 @@ const RosterManagementSystem = () => {
   };
 
   useEffect(() => {
-    if (selectedCompany) fetchDepartmentsData();
-    else setSelectedDepartment("");
+    if (selectedCompany) {
+      fetchDepartmentsData();
+      fetchBranchesData(selectedCompany);
+    } else {
+      setSelectedDepartment("");
+      setSelectedBranch("");
+      setBranches([]);
+    }
   }, [selectedCompany]);
   useEffect(() => {
     if (selectedDepartment) fetchSubDepartmentsData();
@@ -210,10 +250,19 @@ const RosterManagementSystem = () => {
     else setEmployees([]);
   }, [
     selectedCompany,
+    selectedBranch,
     selectedDepartment,
     selectedSubDepartment,
     isCompanyWise,
   ]);
+
+  const selectedCompanyObj = useMemo(
+    () => companies.find((c) => String(c.id) === String(selectedCompany)),
+    [companies, selectedCompany]
+  );
+  const showBranchFilter =
+    !!selectedCompany &&
+    (usesHilburnHr(selectedCompanyObj) || branches.length > 0);
 
   const filteredDepartments = useMemo(
     () =>
@@ -304,6 +353,7 @@ const RosterManagementSystem = () => {
     );
     const newAssignments = shiftsToAssign.map((shift) => ({
       company: selectedCompany,
+      branch: selectedBranch || "",
       department: isCompanyWise ? "0" : selectedDepartment,
       subDepartment: isCompanyWise ? "0" : selectedSubDepartment,
       employees: employeesToAssign,
@@ -351,6 +401,9 @@ const RosterManagementSystem = () => {
             roster_id: rosterId,
             shift_code: assignment.shift.id,
             company_id: parseInt(assignment.company),
+            branch_id: assignment.branch
+              ? parseInt(assignment.branch)
+              : null,
             department_id:
               assignment.department === "0"
                 ? null
@@ -377,6 +430,7 @@ const RosterManagementSystem = () => {
       });
       setRosterAssignments([]);
       setSelectedCompany("");
+      setSelectedBranch("");
       setSelectedDepartment("");
       setSelectedShifts(new Set());
       setSelectedEmployees(new Set());
@@ -831,6 +885,7 @@ const RosterManagementSystem = () => {
                   value={selectedCompany}
                   onChange={(e) => {
                     setSelectedCompany(e.target.value);
+                    setSelectedBranch("");
                     setSelectedDepartment("");
                     setSelectedSubDepartment("");
                     setSelectedShifts(new Set());
@@ -845,6 +900,28 @@ const RosterManagementSystem = () => {
                   ))}
                 </select>
               </div>
+              {showBranchFilter && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Branch
+                  </label>
+                  <select
+                    value={selectedBranch}
+                    onChange={(e) => setSelectedBranch(e.target.value)}
+                    disabled={isLoadingBranches}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    <option value="">All Branches</option>
+                    {branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.code
+                          ? `${branch.code} — ${branch.name}`
+                          : branch.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Department {!isCompanyWise && <span className="text-red-500">*</span>}
@@ -1194,11 +1271,27 @@ const RosterManagementSystem = () => {
               <form onSubmit={handleRosterSearch} className="grid grid-cols-2 md:grid-cols-5 gap-4 items-end">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Company</label>
-                  <select value={rosterSearchParams.company_id} onChange={(e) => setRosterSearchParams({ ...rosterSearchParams, company_id: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-sm">
+                  <select value={rosterSearchParams.company_id} onChange={(e) => {
+                    setRosterSearchParams({ ...rosterSearchParams, company_id: e.target.value, branch_id: "" });
+                    if (e.target.value) fetchBranchesData(e.target.value);
+                  }} className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-sm">
                     <option value="">All Companies</option>
                     {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
+                {showBranchFilter && (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 mb-1">Branch</label>
+                    <select value={rosterSearchParams.branch_id} onChange={(e) => setRosterSearchParams({ ...rosterSearchParams, branch_id: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-sm">
+                      <option value="">All Branches</option>
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.code ? `${b.code} — ${b.name}` : b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Department</label>
                   <select value={rosterSearchParams.department_id} onChange={(e) => setRosterSearchParams({ ...rosterSearchParams, department_id: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 text-sm">

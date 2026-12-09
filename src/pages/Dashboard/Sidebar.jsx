@@ -101,6 +101,7 @@ const Sidebar = ({
           { id: "show", name: "Show Employee", icon: UserCheck },
           { id: "employeeMaster", name: "Add Employee Master" },
           { id: "departmentMaster", name: "Department Master" },
+          { id: "branchMaster", name: "Branch Master" },
           { id: "shiftTime", name: "Shift Time" },
           { id: "grouproster", name: "Roster" },
           { id: "rosterCalendar", name: "Roster Calendar" },
@@ -171,6 +172,9 @@ const Sidebar = ({
             icon: FileText,
             subItems: [
               { id: "attendanceReport", name: "Attendance Report" },
+              { id: "newRecruitmentReport", name: "New Recruitment" },
+              { id: "resignationListReport", name: "Resignation List" },
+              { id: "birthdayListReport", name: "Birthday List" },
               { id: "singleEntryReport", name: "Single Entry Report" },
               { id: "absentReport", name: "Absent Report" },
               { id: "shiftHoursReport", name: "Shift Hours Reports" },
@@ -243,10 +247,19 @@ const Sidebar = ({
     const isAdmin =
       String(user?.role || "").toLowerCase() === "admin" || !!user?.is_super_admin;
 
+    const hilburnPackOn = !!user?.company_features?.hilburn_hr || !!user?.is_super_admin;
+    const hilburnPackItems = [
+      "newRecruitmentReport",
+      "resignationListReport",
+      "birthdayListReport",
+    ];
+
     return items
       .map((item) => {
         const alwaysShowItems = ["dashboard", "myProfile", "changePassword"];
         if (alwaysShowItems.includes(item.id)) return item;
+        // Hilburn HR pack reports only show when the company has the pack enabled
+        if (hilburnPackItems.includes(item.id) && !hilburnPackOn) return null;
         if (isAdmin && ["userManagement", "accessControl", "laborManagement"].includes(item.id)) {
           return item;
         }
@@ -556,6 +569,7 @@ const Sidebar = ({
         { id: "show", name: "Show Employee", icon: UserCheck },
         { id: "employeeMaster", name: "Add Employee Master" },
         { id: "departmentMaster", name: "Department Master" },
+        { id: "branchMaster", name: "Branch Master" },
         { id: "shiftTime", name: "Shift Time" },
         { id: "grouproster", name: "Roster" },
         { id: "shiftOvertimeRates", name: "Shift OT Rates" },
@@ -620,6 +634,9 @@ const Sidebar = ({
           icon: FileText,
           subItems: [
             { id: "attendanceReport", name: "Attendance Report" },
+            { id: "newRecruitmentReport", name: "New Recruitment" },
+            { id: "resignationListReport", name: "Resignation List" },
+            { id: "birthdayListReport", name: "Birthday List" },
             { id: "singleEntryReport", name: "Single Entry Report" },
             { id: "absentReport", name: "Absent Report" },
             { id: "shiftHoursReport", name: "Shift Hours Reports" },
@@ -732,7 +749,7 @@ const Sidebar = ({
       timecardReports:
         path.includes("timecardReports") ||
         activeItem === "timecardReports" ||
-        ["attendanceReport", "singleEntryReport","absentReport","shiftHoursReport","contractAttendanceReport","dailyOtHoursReport"].includes(activeItem),
+        ["attendanceReport", "newRecruitmentReport", "resignationListReport", "birthdayListReport", "singleEntryReport","absentReport","shiftHoursReport","contractAttendanceReport","dailyOtHoursReport"].includes(activeItem),
       
       // --- අලුතින් එකතු කළ කොටස ---
       salaryReports:

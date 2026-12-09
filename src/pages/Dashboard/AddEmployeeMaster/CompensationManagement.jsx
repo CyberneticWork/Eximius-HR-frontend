@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   DollarSign,
   Calendar,
@@ -13,6 +13,8 @@ import { useEmployeeForm } from "@contexts/EmployeeFormContext";
 import FieldError from "@components/ErrorMessage/FieldError";
 import { banks } from "@utils/banks";
 import { calculateCompensationSummary } from "@utils/compensationCalculations";
+import AllowancesService from "@services/AllowancesService";
+import { listAssignedAllowances } from "@services/AssignSalaryComponentService";
 
 // Utility: safely parse a numeric string to Number, treating empty/invalid as 0.
 const toNumber = (val) => {
@@ -58,8 +60,54 @@ const handleKeyDown = (e) => {
 };
 
 const CompensationManagement = ({ onNext, onPrevious }) => {
-  const { formData, updateFormData, errors, clearFieldError } =
+  const { formData, updateFormData, errors, clearFieldError, hilburnHr } =
     useEmployeeForm();
+
+  // Hilburn HR pack: no Sports Fund; allowance add-on instead
+  const companyId = formData.organization?.company;
+  const employeeId = formData.personal?.id;
+  const [companyAllowances, setCompanyAllowances] = useState([]);
+  const prefilledForRef = useRef(null);
+
+  useEffect(() => {
+    if (!hilburnHr || !companyId) {
+      setCompanyAllowances([]);
+      return;
+    }
+    let cancelled = false;
+    AllowancesService.getAllowancesByCompanyOrDepartment(companyId)
+      .then((rows) => {
+        if (!cancelled) setCompanyAllowances(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setCompanyAllowances([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hilburnHr, companyId]);
+
+  // When editing, pre-fill the allowance already assigned for the current month
+  useEffect(() => {
+    if (!hilburnHr || !employeeId) return;
+    if (prefilledForRef.current === String(employeeId)) return;
+    prefilledForRef.current = String(employeeId);
+    const now = new Date();
+    listAssignedAllowances({
+      employee_id: employeeId,
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    })
+      .then((rows) => {
+        const row = Array.isArray(rows) ? rows[0] : null;
+        if (!row) return;
+        updateFormData("compensation", {
+          allowanceId: row.allowance_id != null ? String(row.allowance_id) : "",
+          allowanceAmount: row.amount != null ? String(row.amount) : "",
+        });
+      })
+      .catch(() => {});
+  }, [hilburnHr, employeeId, updateFormData]);
 
   const [openSections, setOpenSections] = useState({
     salary: true,
@@ -105,8 +153,9 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
       monthlyBonus: monthlyBonusNum,
       sportsFundPercentage: sportsFundPctNum,
       staffFundAmount: staffFundAmountNum,
+      skipSportsFund: hilburnHr,
     }),
-    [basicSalaryNum, monthlyBonusNum, sportsFundPctNum, staffFundAmountNum]
+    [basicSalaryNum, monthlyBonusNum, sportsFundPctNum, staffFundAmountNum, hilburnHr]
   );
 
   return (
@@ -195,6 +244,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                       <p className="text-xs text-gray-500 mt-1">Auto-calculated for overview. Not editable.</p>
                     </div>
 
+                    {!hilburnHr && (
                     <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Sports Fund (%)</label>
@@ -227,6 +277,41 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                         </p>
                       </div>
                     </div>
+                    )}
+
+                    {hilburnHr && (
+                      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Allowance</label>
+                          <select
+                            value={formData.compensation.allowanceId || ""}
+                            onChange={(e) => handleInputChange("allowanceId", e.target.value)}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-white"
+                          >
+                            <option value="">
+                              {companyAllowances.length === 0 ? "No allowances for this company" : "Select allowance"}
+                            </option>
+                            {companyAllowances.map((a) => (
+                              <option key={a.id} value={String(a.id)}>
+                                {a.allowance_code ? `${a.allowance_code} — ${a.allowance_name}` : a.allowance_name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Allowance Amount</label>
+                          <input
+                            type="text"
+                            value={formData.compensation.allowanceAmount || ""}
+                            onChange={(e) => handleInputChange("allowanceAmount", e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg"
+                            placeholder="e.g. 2500.00"
+                          />
+                          <p className="text-xs text-gray-500 mt-1">Assigned to this employee for the current month on save.</p>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-4">
                       <label className="block text-sm font-medium text-gray-700 mb-2">Staff Fund (Amount)</label>
@@ -246,7 +331,7 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
 
                     <div className="mt-4">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Remaining Total Salary <span className="text-xs text-gray-500 font-normal">(after Sports &amp; Staff Fund)</span>
+                        Remaining Total Salary <span className="text-xs text-gray-500 font-normal">{hilburnHr ? "(after Staff Fund)" : "(after Sports & Staff Fund)"}</span>
                       </label>
                       <div className="relative">
                         <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-emerald-600" />
@@ -259,7 +344,9 @@ const CompensationManagement = ({ onNext, onPrevious }) => {
                         />
                       </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        {`= Total Salary − Sports Fund − Staff Fund  (${formatMoney(totalSalary)} − ${formatMoney(sportsFundAmount)} − ${formatMoney(staffFundAmountNum)})`}
+                        {hilburnHr
+                          ? `= Total Salary − Staff Fund  (${formatMoney(totalSalary)} − ${formatMoney(staffFundAmountNum)})`
+                          : `= Total Salary − Sports Fund − Staff Fund  (${formatMoney(totalSalary)} − ${formatMoney(sportsFundAmount)} − ${formatMoney(staffFundAmountNum)})`}
                       </p>
                     </div>
                   </div>

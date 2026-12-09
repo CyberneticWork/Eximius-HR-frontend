@@ -16,6 +16,7 @@ import {
 import {
   fetchCompanies,
   fetchLocations,
+  fetchBranches,
   fetchDepartmentsById,
   fetchSubDepartmentsById,
   fetchDesignations,
@@ -27,6 +28,12 @@ import DatePickerInput from "../../../components/DatePickerInput";
 
 const sameId = (a, b) =>
   a !== "" && a != null && b !== "" && b != null && String(a) === String(b);
+
+const usesHilburnHr = (company) =>
+  !!(
+    company?.process_config?.hilburn_hr?.enabled ||
+    company?.process_config?.hilburn_hr === true
+  );
 
 const OrganizationDetails = ({ onNext, onPrevious }) => {
   const { formData, updateFormData, errors, clearFieldError } =
@@ -51,6 +58,8 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
   const [subDepartments, setSubDepartments] = useState([]);
   const [designations, setDesignations] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [isLoadingBranches, setIsLoadingBranches] = useState(false);
 
   // Toggle state
   const [toggleStates, setToggleStates] = useState({
@@ -279,6 +288,41 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
     };
   }, [formData.organization.company]);
 
+  useEffect(() => {
+    const companyId = formData.organization.company;
+    if (!companyId) {
+      setBranches([]);
+      return;
+    }
+    let cancelled = false;
+    setIsLoadingBranches(true);
+    fetchBranches(companyId, true)
+      .then((rows) => {
+        if (cancelled) return;
+        let list = Array.isArray(rows) ? [...rows] : [];
+        const branchId = orgRef.current?.branch;
+        if (branchId && !list.some((b) => sameId(b.id, branchId))) {
+          list = [
+            {
+              id: branchId,
+              name: orgRef.current?.branchName || `Branch #${branchId}`,
+            },
+            ...list,
+          ];
+        }
+        setBranches(list);
+      })
+      .catch(() => {
+        if (!cancelled) setBranches([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingBranches(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.organization.company]);
+
   // Load sub-departments when department is selected
   useEffect(() => {
     if (formData.organization.department) {
@@ -332,8 +376,19 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
         departmentName: "",
         subDepartment: "",
         subDepartmentName: "",
+        branch: "",
+        branchName: "",
         location: "",
         locationName: "",
+      });
+      return;
+    }
+
+    if (name === "branch") {
+      const selected = branches.find((b) => sameId(b.id, parsedValue));
+      updateFormData("organization", {
+        branch: selected?.id != null ? String(selected.id) : "",
+        branchName: selected?.name || "",
       });
       return;
     }
@@ -581,6 +636,53 @@ const OrganizationDetails = ({ onNext, onPrevious }) => {
                 <FieldError error={errors.organization?.subDepartment} />
               </div>
             </div>
+
+            {(() => {
+              const selectedCompany = companies.find((c) =>
+                sameId(c.id, formData.organization.company)
+              );
+              const showBranch =
+                !!formData.organization.company &&
+                (usesHilburnHr(selectedCompany) || branches.length > 0);
+              if (!showBranch) return null;
+              return (
+                <div className="mb-4">
+                  <label className="text-gray-700 font-medium mb-2 flex items-center gap-1">
+                    <Building2 className="text-gray-500" size={16} />
+                    Branch
+                  </label>
+                  <select
+                    name="branch"
+                    value={formData.organization.branch || ""}
+                    onChange={handleChange}
+                    disabled={!formData.organization.company || isLoadingBranches}
+                    className={`w-full pl-8 pr-3 py-2 border ${
+                      errors.organization?.branch
+                        ? "border-red-500"
+                        : "border-gray-300"
+                    } rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                      !formData.organization.company || isLoadingBranches
+                        ? "bg-gray-100 cursor-not-allowed"
+                        : ""
+                    }`}
+                  >
+                    <option value="">
+                      {isLoadingBranches
+                        ? "Loading branches…"
+                        : branches.length === 0
+                          ? "No branches — add them in Branch Master"
+                          : "Select Branch"}
+                    </option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={String(b.id)}>
+                        {b.code ? `${b.code} — ${b.name}` : b.name}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldError error={errors.organization?.branch} />
+                </div>
+              );
+            })()}
 
             {/* Location */}
             <div className="mb-4">

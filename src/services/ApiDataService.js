@@ -199,6 +199,35 @@ export const deleteLocation = async (id) => {
   await axios.delete(`/company-locations/${id}`);
 };
 
+export const fetchBranches = async (companyId, activeOnly = false) => {
+  try {
+    const response = await axios.get(`/branches`, {
+      params: {
+        ...(companyId ? { company_id: companyId } : {}),
+        ...(activeOnly ? { active_only: 1 } : {}),
+      },
+    });
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error) {
+    console.error("Error fetching branches:", error);
+    return [];
+  }
+};
+
+export const createBranch = async (data) => {
+  const response = await axios.post(`/branches`, data);
+  return response.data;
+};
+
+export const updateBranch = async (id, data) => {
+  const response = await axios.put(`/branches/${id}`, data);
+  return response.data;
+};
+
+export const deleteBranch = async (id) => {
+  await axios.delete(`/branches/${id}`);
+};
+
 export const createSubDepartment = async (data) => {
   try {
     const response = await axios.post(`/subdepartments`, data);
@@ -273,9 +302,11 @@ export const addTimeCard = async (data) => {
   }
 };
 
-export const employeesByCompany = async (id) => {
+export const employeesByCompany = async (id, params = {}) => {
   try {
-    const response = await axios.get(`${API_PREFIX}/companies/${id}/employees`);
+    const response = await axios.get(`${API_PREFIX}/companies/${id}/employees`, {
+      params,
+    });
     return response.data;
   } catch (error) {
     console.error("Error fetching employees by company:", error);

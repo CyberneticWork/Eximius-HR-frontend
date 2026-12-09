@@ -58,6 +58,9 @@ const initialState = {
     basicSalary: "",
     monthlyBonus: "",
     sportsFundPercentage: "",
+    // Hilburn HR pack only: allowance add-on (saved via /assign/allowances)
+    allowanceId: "",
+    allowanceAmount: "",
     staffFundAmount: "",
     incrementValue: "",
     incrementEffectiveFrom: "",
@@ -100,6 +103,8 @@ const initialState = {
     companyCode: "",
     departmentName: "",
     subDepartmentName: "",
+    branch: "",
+    branchName: "",
     location: "",
     locationName: "",
     currentSupervisor: "",
@@ -182,6 +187,8 @@ export const EmployeeFormProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // True when the selected company has the hilburn_hr pack (set by EmployeeMaster)
+  const [hilburnHr, setHilburnHr] = useState(false);
 
   // Load data from localStorage on initial render
   useEffect(() => {
@@ -398,6 +405,8 @@ export const EmployeeFormProvider = ({ children }) => {
         basicSalary: employeeData.compensation?.basic_salary || "",
         monthlyBonus: employeeData.compensation?.monthly_bonus ?? "",
         sportsFundPercentage: employeeData.compensation?.sports_fund_percentage ?? "",
+        allowanceId: "",
+        allowanceAmount: "",
         staffFundAmount: employeeData.compensation?.staff_fund_amount ?? "",
         incrementValue: employeeData.compensation?.increment_value || "",
         incrementEffectiveFrom: employeeData.compensation?.increment_effected_date || "",
@@ -437,6 +446,8 @@ export const EmployeeFormProvider = ({ children }) => {
         companyCode: org.company?.company_code || "",
         departmentName: org.department?.name || "",
         subDepartmentName: org.sub_department?.name || "",
+        branch: org.branch_id != null ? String(org.branch_id) : "",
+        branchName: org.branch?.name || "",
         location: org.location_id != null ? String(org.location_id) : "",
         locationName: org.location?.name || "",
         currentSupervisor: org.current_supervisor || "",
@@ -502,6 +513,8 @@ export const EmployeeFormProvider = ({ children }) => {
         setIsSubmitting,
         updateDocumentType,
         loadEmployeeData,
+        hilburnHr,
+        setHilburnHr,
       }}
     >
       {children}

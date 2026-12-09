@@ -47,7 +47,7 @@ const REQUIRED_FIELD_LABELS = {
 };
 
 const EmployeeConfirmationModal = ({ onSubmit }) => {
-  const { formData, errors, clearForm } = useEmployeeForm();
+  const { formData, errors, clearForm, hilburnHr } = useEmployeeForm();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const compensationSummary = calculateCompensationSummary({
@@ -55,6 +55,7 @@ const EmployeeConfirmationModal = ({ onSubmit }) => {
     monthlyBonus: formData.compensation?.monthlyBonus,
     sportsFundPercentage: formData.compensation?.sportsFundPercentage,
     staffFundAmount: formData.compensation?.staffFundAmount,
+    skipSportsFund: hilburnHr,
   });
   // const [isClear, setIsClear] = useState(false);
 
@@ -1017,14 +1018,27 @@ const EmployeeConfirmationModal = ({ onSubmit }) => {
                   </p>
                   <p className="text-xs text-gray-500">Basic + Bonus</p>
                 </div>
-                <div>
-                  <label className="text-sm font-medium text-gray-600">
-                    Sports Fund ({formData.compensation.sportsFundPercentage || 0}%)
-                  </label>
-                  <p className="text-gray-800 mt-1">
-                    Rs. {formatMoneyLKR(compensationSummary.sportsFundAmount)}
-                  </p>
-                </div>
+                {hilburnHr ? (
+                  <div>
+                    <label className="text-sm font-medium text-gray-600">
+                      Allowance
+                    </label>
+                    <p className="text-gray-800 mt-1">
+                      {formData.compensation.allowanceId && formData.compensation.allowanceAmount
+                        ? `Rs. ${formatMoneyLKR(formData.compensation.allowanceAmount)}`
+                        : "Not specified"}
+                    </p>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="text-sm font-medium text-gray-600">
+                      Sports Fund ({formData.compensation.sportsFundPercentage || 0}%)
+                    </label>
+                    <p className="text-gray-800 mt-1">
+                      Rs. {formatMoneyLKR(compensationSummary.sportsFundAmount)}
+                    </p>
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -1042,7 +1056,7 @@ const EmployeeConfirmationModal = ({ onSubmit }) => {
                   <p className="text-emerald-700 mt-1 font-semibold">
                     Rs. {formatMoneyLKR(compensationSummary.remainingTotalSalary)}
                   </p>
-                  <p className="text-xs text-gray-500">Total − Sports − Staff</p>
+                  <p className="text-xs text-gray-500">{hilburnHr ? "Total − Staff" : "Total − Sports − Staff"}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">

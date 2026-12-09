@@ -3,10 +3,11 @@ export function calculateCompensationSummary({
   monthlyBonus = 0,
   sportsFundPercentage = 0,
   staffFundAmount = 0,
+  skipSportsFund = false,
 } = {}) {
   const basic = Number(basicSalary) || 0;
   const bonus = Number(monthlyBonus) || 0;
-  const pct = Number(sportsFundPercentage) || 0;
+  const pct = skipSportsFund ? 0 : Number(sportsFundPercentage) || 0;
   const staff = Number(staffFundAmount) || 0;
 
   const totalSalary = +(basic + bonus).toFixed(2);

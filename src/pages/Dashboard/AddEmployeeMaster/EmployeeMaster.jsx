@@ -13,14 +13,15 @@ import {
 } from "@contexts/EmployeeFormContext";
 import employeeService from "@services/EmployeeDataService";
 import { fetchCompanies } from "@services/ApiDataService";
+import { assignAllowance } from "@services/AssignSalaryComponentService";
 import Swal from "sweetalert2";
 import { Download, Upload } from "lucide-react";
 
 const baseSteps = [
   "personal",
   "address",
-  "compensation",
   "organization",
+  "compensation",
   "documents",
   "confirmation",
 ];
@@ -40,8 +41,15 @@ const EmployeeMasterWrapper = () => {
 
 const EmployeeMaster = () => {
   const [activeCategory, setActiveCategory] = useState("personal");
-  const { formData, setFormErrors, setIsSubmitting, clearForm, loadEmployeeData } =
-    useEmployeeForm();
+  const {
+    formData,
+    setFormErrors,
+    setIsSubmitting,
+    clearForm,
+    loadEmployeeData,
+    hilburnHr,
+    setHilburnHr,
+  } = useEmployeeForm();
   const excelInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
   const [companies, setCompanies] = useState([]);
@@ -56,6 +64,10 @@ const EmployeeMaster = () => {
   const selectedCompany = companies.find(
     (c) => selectedCompanyId && String(c.id) === String(selectedCompanyId)
   );
+  const hilburnPackOn = packOn(selectedCompany, "hilburn_hr");
+  useEffect(() => {
+    setHilburnHr(hilburnPackOn);
+  }, [hilburnPackOn, setHilburnHr]);
   const educationPacks = {
     qualifications: packOn(selectedCompany, "qualifications"),
     following: packOn(selectedCompany, "following_qualifications"),
@@ -169,8 +181,46 @@ const EmployeeMaster = () => {
     }
   };
 
-  const handleSubmit = async (allEmployeeData) => {
+  // Hilburn HR pack: upsert the employee's allowance via /assign/allowances
+  const saveHilburnAllowance = async (employeeId, compensation, companyId) => {
+    const allowanceId = compensation?.allowanceId;
+    const amount = compensation?.allowanceAmount;
+    if (!employeeId || !allowanceId || amount === "" || amount == null) return;
+    const now = new Date();
+    try {
+      await assignAllowance({
+        apply_to: "employee",
+        employee_id: employeeId,
+        company_id: companyId || undefined,
+        allowance_id: Number(allowanceId),
+        value_type: "variable",
+        month: now.getMonth() + 1,
+        year: now.getFullYear(),
+        amount: Number(amount) || 0,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "warning",
+        title: "Allowance not saved",
+        text:
+          err.response?.data?.message ||
+          "The employee was saved, but the allowance could not be assigned.",
+      });
+    }
+  };
+
+  const handleSubmit = async (submitted) => {
     setIsSubmitting(true);
+
+    // Hilburn: do not write Sports Fund values
+    let allEmployeeData = submitted;
+    if (hilburnHr) {
+      const {
+        sportsFundPercentage: _omitSports,
+        ...compensationRest
+      } = submitted.compensation || {};
+      allEmployeeData = { ...submitted, compensation: compensationRest };
+    }
 
     try {
       let response;
@@ -179,6 +229,13 @@ const EmployeeMaster = () => {
           allEmployeeData.personal.id,
           allEmployeeData
         );
+        if (hilburnHr) {
+          await saveHilburnAllowance(
+            allEmployeeData.personal.id,
+            allEmployeeData.compensation,
+            allEmployeeData.organization?.company
+          );
+        }
         Swal.fire({
           icon: "success",
           title: "Success!",
@@ -191,6 +248,13 @@ const EmployeeMaster = () => {
         setActiveCategory("personal");
       } else {
         response = await employeeService.submitEmployee(allEmployeeData);
+        if (hilburnHr) {
+          await saveHilburnAllowance(
+            response?.employee_id ?? response?.data?.id,
+            allEmployeeData.compensation,
+            allEmployeeData.organization?.company
+          );
+        }
         Swal.fire({
           icon: "success",
           title: "Success!",

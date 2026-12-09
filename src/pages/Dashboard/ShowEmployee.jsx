@@ -30,14 +30,40 @@ import config from "../../config";
 import { mediaUrl } from "../../utils/mediaUrl";
 import Swal from "sweetalert2";
 import useAcl from "../../hooks/useAcl";
+import { exportPresetTable, exportFullDumpXlsx } from "@utils/hilburnEmployeeExport";
+import { useAuth } from "../../contexts/AuthContext";
+import DatePickerInput from "@components/DatePickerInput";
+import { fetchCompanies } from "@services/ApiDataService";
 
 const apiUrl = config.apiBaseUrl;
+
+const formatTenure = (joinDate) => {
+  if (!joinDate) return "—";
+  const start = new Date(joinDate);
+  if (Number.isNaN(start.getTime())) return "—";
+  const now = new Date();
+  let months =
+    (now.getFullYear() - start.getFullYear()) * 12 +
+    (now.getMonth() - start.getMonth());
+  if (now.getDate() < start.getDate()) months -= 1;
+  if (months < 0) return "—";
+  const years = Math.floor(months / 12);
+  const rem = months % 12;
+  if (years <= 0) return `${rem} mo`;
+  return `${years}y ${rem}m`;
+};
 
 const ShowEmployee = () => {
   const showAcl = useAcl("show");
   const masterAcl = useAcl("employeeMaster");
+  const hilburnExportAcl = useAcl("hilburnEmployeeExports");
   const canEditEmployee = showAcl.canEdit || masterAcl.canEdit;
   const canDeleteEmployee = masterAcl.canDelete || showAcl.canDelete;
+  const { user: authUser } = useAuth() || {};
+  // Hilburn presets need the ACL key AND the hilburn_hr pack on the signed-in company
+  const hilburnPackOn = !!authUser?.company_features?.hilburn_hr || !!authUser?.is_super_admin;
+  const canHilburnExport = hilburnExportAcl.canView && showAcl.canView && hilburnPackOn;
+  const [exportFormat, setExportFormat] = useState("xlsx");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [showModal, setShowModal] = useState(false);
@@ -49,6 +75,10 @@ const ShowEmployee = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearchTerm = useDebounce(searchTerm, 500); // 500ms delay
   const [statusFilter, setStatusFilter] = useState("active");
+  const [joinedFrom, setJoinedFrom] = useState("");
+  const [joinedTo, setJoinedTo] = useState("");
+  const [companies, setCompanies] = useState([]);
+  const [exportCompanyId, setExportCompanyId] = useState("");
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -62,7 +92,8 @@ const ShowEmployee = () => {
         currentPage,
         perPage,
         debouncedSearchTerm,
-        statusFilter
+        statusFilter,
+        { joinedFrom, joinedTo }
       );
       setEmployees(employeesData.data);
       setTotalItems(employeesData.total);
@@ -76,7 +107,13 @@ const ShowEmployee = () => {
 
   useEffect(() => {
     loadData();
-  }, [currentPage, perPage, debouncedSearchTerm, statusFilter]);
+  }, [currentPage, perPage, debouncedSearchTerm, statusFilter, joinedFrom, joinedTo]);
+
+  useEffect(() => {
+    fetchCompanies()
+      .then((rows) => setCompanies(Array.isArray(rows) ? rows : []))
+      .catch(() => setCompanies([]));
+  }, []);
 
   const handleViewEmployee = async (employee) => {
     const employeeData = await employeeService.fetchEmployeeById(employee);
@@ -219,6 +256,40 @@ const ShowEmployee = () => {
       else exportEmployeeReportPDF(report, prefix);
     } catch (err) {
       Swal.fire({ icon: "error", title: "Export Failed", text: err.response?.data?.message || err.message || "Could not generate report." });
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const runHilburnExport = async (preset) => {
+    if (!canHilburnExport) return;
+    setReportLoading(true);
+    try {
+      const payload = await employeeService.fetchHilburnExport({
+        preset,
+        companyId: exportCompanyId || null,
+      });
+      if (preset === "full_dump") {
+        if (!payload?.employees?.length) {
+          Swal.fire({ icon: "info", title: "No Data", text: "No employees found for this export." });
+          return;
+        }
+        if (exportFormat === "csv") exportEmployeeReportCSV(payload, "hilburn_full_dump");
+        else if (exportFormat === "pdf") exportEmployeeReportPDF(payload, "hilburn_full_dump");
+        else await exportFullDumpXlsx(payload);
+        return;
+      }
+      if (!Array.isArray(payload?.rows) || !payload.rows.length) {
+        Swal.fire({ icon: "info", title: "No Data", text: "No employees found for this export." });
+        return;
+      }
+      await exportPresetTable(exportFormat, preset, payload);
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Export Failed",
+        text: err.response?.data?.message || err.message || "Could not generate Hilburn export.",
+      });
     } finally {
       setReportLoading(false);
     }
@@ -393,6 +464,28 @@ const ShowEmployee = () => {
                 <option value="inactive">Inactive</option>
                 <option value="all">All</option>
               </select>
+              <div className="w-full md:w-40">
+                <DatePickerInput
+                  value={joinedFrom}
+                  onChange={(e) => {
+                    setJoinedFrom(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  placeholder="Joined from"
+                />
+              </div>
+              <div className="w-full md:w-40">
+                <DatePickerInput
+                  value={joinedTo}
+                  onChange={(e) => {
+                    setJoinedTo(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  placeholder="Joined to"
+                />
+              </div>
               <div className="relative w-full md:w-64">
                 <input
                   type="text"
@@ -422,6 +515,54 @@ const ShowEmployee = () => {
                 </div>
               </div>
             </div>
+            {canHilburnExport && (
+              <div className="mt-3 flex flex-col sm:flex-row flex-wrap gap-2">
+                <select
+                  value={exportCompanyId}
+                  onChange={(e) => setExportCompanyId(e.target.value)}
+                  className="w-full sm:w-56 px-3 py-2 border border-gray-300 rounded-lg bg-white text-sm"
+                  title="Company for Hilburn exports"
+                >
+                  <option value="">All companies</option>
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.company_label || c.display_name || c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value)}
+                  className="w-full sm:w-28 px-3 py-2 border border-gray-300 rounded-lg bg-white text-sm"
+                  title="Export format"
+                >
+                  <option value="xlsx">XLSX</option>
+                  <option value="csv">CSV</option>
+                  <option value="pdf">PDF</option>
+                </select>
+                <button
+                  onClick={() => runHilburnExport("attendance_sheet")}
+                  disabled={reportLoading}
+                  className="px-3 py-2 bg-sky-700 text-white rounded-lg text-sm hover:bg-sky-800 disabled:opacity-60"
+                >
+                  Attendance sheet
+                </button>
+                <button
+                  onClick={() => runHilburnExport("payroll_snapshot")}
+                  disabled={reportLoading}
+                  className="px-3 py-2 bg-amber-700 text-white rounded-lg text-sm hover:bg-amber-800 disabled:opacity-60"
+                >
+                  Payroll snapshot
+                </button>
+                <button
+                  onClick={() => runHilburnExport("full_dump")}
+                  disabled={reportLoading}
+                  className="px-3 py-2 bg-slate-700 text-white rounded-lg text-sm hover:bg-slate-800 disabled:opacity-60"
+                >
+                  Full company dump
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -450,6 +591,9 @@ const ShowEmployee = () => {
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Department
+                  </th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Tenure
                   </th>
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
@@ -524,6 +668,11 @@ const ShowEmployee = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
                             {departmentName}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {formatTenure(org.date_of_joining)}
                           </div>
                         </td>
                         

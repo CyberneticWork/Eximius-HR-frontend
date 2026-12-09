@@ -57,6 +57,7 @@ import MonthlyHoursReport from "@dashboard/MonthlyHoursReport";
 import ContractAttendanceReport from "@dashboard/ContractAttendanceReport";
 import DailyOtHoursReport from "@dashboard/DailyOtHoursReport";
 import Department from "@dashboard/Department";
+import BranchMaster from "@dashboard/BranchMaster";
 import Grouproster from "@dashboard/Grouproster";
 import RosterCalendar from "@dashboard/RosterCalendar";
 import LeaveMaster from "@dashboard/LeaveMaster";
@@ -136,6 +137,7 @@ import timeCardService from "../../services/timeCardService";
 import ProtectedComponent from "../../components/ProtectedComponent";
 import SingleEntryReport from "@src/pages/Reports/TimeCard/SingleEntryReport";
 import AttendanceReport from "../Reports/TimeCard/AttendanceReport";
+import LifecycleListReport from "../Reports/Lifecycle/LifecycleListReport";
 import EmployeeAttendanceReport from "@dashboard/EmployeeAttendanceReport";
 import LeaveSettings from "./LeaveSettings";
 import EmployeeLeaveBalance from "@dashboard/EmployeeLeaveBalance";
@@ -805,6 +807,12 @@ const Dashboard = ({ user, onLogout }) => {
             <Department />
           </ProtectedComponent>
         );
+      case "branchMaster":
+        return (
+          <ProtectedComponent module="branchMaster" action="view">
+            <BranchMaster />
+          </ProtectedComponent>
+        );
       case "grouproster":
         return (
           <ProtectedComponent module="grouproster" action="view">
@@ -996,6 +1004,24 @@ const Dashboard = ({ user, onLogout }) => {
               /* Admin hari HR hari nam loku report eka witharai */
               <AttendanceReport employeeProfile={employeeProfile} />
             )}
+          </ProtectedComponent>
+        );
+      case "newRecruitmentReport":
+        return (
+          <ProtectedComponent module="newRecruitmentReport" action="view">
+            <LifecycleListReport mode="recruitment" />
+          </ProtectedComponent>
+        );
+      case "resignationListReport":
+        return (
+          <ProtectedComponent module="resignationListReport" action="view">
+            <LifecycleListReport mode="resignation" />
+          </ProtectedComponent>
+        );
+      case "birthdayListReport":
+        return (
+          <ProtectedComponent module="birthdayListReport" action="view">
+            <LifecycleListReport mode="birthday" />
           </ProtectedComponent>
         );
       case "singleEntryReport":

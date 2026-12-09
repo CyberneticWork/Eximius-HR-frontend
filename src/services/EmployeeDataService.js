@@ -182,7 +182,13 @@ const employeeService = {
     }
   },
 
-  async fetchEmployeesForTable(page = 1, perPage = 10, search = "", status = "active") {
+  async fetchEmployeesForTable(
+    page = 1,
+    perPage = 10,
+    search = "",
+    status = "active",
+    { joinedFrom = "", joinedTo = "" } = {}
+  ) {
     try {
       const params = new URLSearchParams({
         page: String(page),
@@ -190,12 +196,21 @@ const employeeService = {
         search: search || "",
         status: status || "active",
       });
+      if (joinedFrom) params.set("joined_from", joinedFrom);
+      if (joinedTo) params.set("joined_to", joinedTo);
       const response = await axios.get(`/emp/table?${params.toString()}`);
       return response.data;
     } catch (error) {
       console.error("Error fetching employees:", error);
       return [];
     }
+  },
+
+  async fetchHilburnExport({ preset = "attendance_sheet", companyId = null } = {}) {
+    const params = { preset };
+    if (companyId) params.company_id = companyId;
+    const response = await axios.get("/employees/report/hilburn", { params });
+    return response.data;
   },
 
   async fetchEmployeeById(id) {
