@@ -18,6 +18,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import { looksLikeSalaryAdvance } from "../../utils/salaryAdvance";
+
+export { looksLikeSalaryAdvance };
 
 const MONTHS = [
   { value: 1, label: "January" },
@@ -36,15 +39,6 @@ const MONTHS = [
 
 const currentYear = new Date().getFullYear();
 const YEARS = Array.from({ length: 8 }, (_, i) => currentYear - 2 + i);
-
-export function looksLikeSalaryAdvance(...parts) {
-  const n = parts.map((p) => String(p || "").toLowerCase()).join(" ").trim();
-  if (!n) return false;
-  const compact = n.replace(/[\s_-]+/g, "");
-  if (["advance", "salaryadvance", "advancesalary"].includes(compact)) return true;
-  if (compact.includes("salaryadvance") || compact.includes("advancesalary")) return true;
-  return /\badvance\b/.test(n);
-}
 
 function isSalaryAdvanceItem(item, nameKey, codeKey) {
   if (!item) return false;

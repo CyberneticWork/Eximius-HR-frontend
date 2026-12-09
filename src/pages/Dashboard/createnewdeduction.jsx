@@ -8,7 +8,7 @@ import {
   updateDeduction,
 } from "@services/DeductionService";
 import { fetchCompanies } from "@services/ApiDataService";
-import { looksLikeSalaryAdvance } from "./EmployeeWiseAllowance";
+import { looksLikeSalaryAdvance } from "../../utils/salaryAdvance";
 import {
   Download,
   Loader2,
