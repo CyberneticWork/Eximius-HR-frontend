@@ -39,6 +39,15 @@ const axios = axiosLib.create({
 
 axios.interceptors.request.use((req) => {
   req.headers = req.headers || {};
+  // FormData must keep the browser-generated multipart boundary.
+  if (typeof FormData !== "undefined" && req.data instanceof FormData) {
+    if (typeof req.headers.set === "function") {
+      req.headers.set("Content-Type", false);
+    } else {
+      delete req.headers["Content-Type"];
+      delete req.headers["content-type"];
+    }
+  }
   rewriteIndexPhpFrontController(req);
   const token = getToken();
   // HR pages never send the Cybernetic Admin token: an expired admin token must not break HR calls.

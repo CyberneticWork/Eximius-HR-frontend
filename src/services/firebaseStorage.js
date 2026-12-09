@@ -15,6 +15,18 @@ export async function isFirebaseConfigured() {
   return configuredCache;
 }
 
+function uploadNetworkHint(err) {
+  const msg = String(err?.message || "");
+  if (err?.response) return "";
+  if (/timeout/i.test(msg)) {
+    return " Upload timed out — try a smaller image, or check that apihilburn.insourceit.cc can reach Firebase.";
+  }
+  if (/Network Error/i.test(msg)) {
+    return " Check you are on the live Hilburn site (API apihilburn.insourceit.cc), not an old cyberneticde host, then hard-refresh and sign in again.";
+  }
+  return "";
+}
+
 export async function uploadToFirebase(file, folder = "hr", onProgress) {
   if (!file) {
     throw new Error("No file selected.");
@@ -27,16 +39,33 @@ export async function uploadToFirebase(file, folder = "hr", onProgress) {
   form.append("file", file);
   form.append("folder", folder);
 
-  const { data } = await axios.post("/media/firebase", form, {
-    onUploadProgress: (event) => {
-      if (typeof onProgress === "function" && event.total) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    },
-  });
+  try {
+    const { data } = await axios.post("/media/firebase", form, {
+      timeout: 180000,
+      maxContentLength: Infinity,
+      maxBodyLength: Infinity,
+      // Let the browser set multipart boundary — never force Content-Type.
+      headers: { "Content-Type": undefined },
+      onUploadProgress: (event) => {
+        if (typeof onProgress === "function" && event.total) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      },
+    });
 
-  if (!data?.url) {
-    throw new Error(data?.message || "Firebase upload did not return a URL.");
+    if (!data?.url) {
+      throw new Error(data?.message || "Firebase upload did not return a URL.");
+    }
+    return data.url;
+  } catch (err) {
+    const apiMessage = err?.response?.data?.message || err?.response?.data?.error;
+    if (apiMessage) {
+      throw Object.assign(new Error(apiMessage), { response: err.response });
+    }
+    const hint = uploadNetworkHint(err);
+    throw Object.assign(
+      new Error(`${err?.message || "Firebase upload failed."}${hint}`),
+      { response: err?.response, cause: err }
+    );
   }
-  return data.url;
 }
