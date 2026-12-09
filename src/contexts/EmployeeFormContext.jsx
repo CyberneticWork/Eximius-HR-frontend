@@ -210,6 +210,11 @@ export const EmployeeFormProvider = ({ children }) => {
             personal: {
               ...parsedData.personal,
               profilePicture: null,
+              nicNumber: "",
+            },
+            address: {
+              ...(parsedData.address || {}),
+              password: "",
             },
           });
         }
@@ -229,6 +234,11 @@ export const EmployeeFormProvider = ({ children }) => {
           personal: {
             ...formData.personal,
             profilePicture: formData.personal.profilePicturePreview,
+            nicNumber: "",
+          },
+          address: {
+            ...formData.address,
+            password: "",
           },
           documents: formData.documents.map((doc) => ({
             ...doc,
