@@ -65,7 +65,8 @@ export function firebaseProxyUrl(url) {
   if (!value || !isFirebaseStorageUrl(value)) return value;
   const origin = mediaOrigin();
   if (!origin) return value;
-  return `${origin}/index.php?__lr=/api/public/firebase-media&u=${encodeURIComponent(value)}`;
+  // PATH_INFO — ?__lr= drops on several insourceit nginx hosts (same as Firebase upload).
+  return `${origin}/index.php/api/public/firebase-media?u=${encodeURIComponent(value)}`;
 }
 
 /**

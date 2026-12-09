@@ -177,12 +177,20 @@ function rewriteIndexPhpFrontController(req) {
   // Urban nginx already runs /index.php/api/... PATH_INFO. __lr is ignored there and
   // returns the Laravel welcome HTML, so Cybernetic Admin shows an empty company list.
   if (/urbanhr/i.test(base)) return;
-  // Multipart (Firebase logo/photo) through ?__lr= often dies as axios "Network Error"
-  // on ExiHR/insourceit nginx. Keep PATH_INFO: /index.php/api/media/firebase
+  // Firebase upload/proxy through ?__lr= often dies as axios "Network Error" on
+  // ExiHR/insourceit nginx (multipart AND JSON/base64). Keep PATH_INFO:
+  // /index.php/api/media/firebase and /index.php/api/public/firebase-media
+  const pathForSkip = String(req.url || "");
+  if (
+    /insourceit\.cc|apiexihr|apispmhr/i.test(base) &&
+    (/\/media\/firebase/i.test(pathForSkip) || /\/public\/firebase-media/i.test(pathForSkip))
+  ) {
+    return;
+  }
   if (
     typeof FormData !== "undefined" &&
     req.data instanceof FormData &&
-    /insourceit\.cc|apiexihr/i.test(base)
+    /insourceit\.cc|apiexihr|apispmhr/i.test(base)
   ) {
     return;
   }

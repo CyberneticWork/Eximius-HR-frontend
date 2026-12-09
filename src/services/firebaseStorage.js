@@ -116,8 +116,10 @@ export async function uploadToFirebase(file, folder = "hr", onProgress) {
           retryErr?.response?.data?.message ||
           retryErr?.response?.data?.error ||
           retryErr?.message;
+        const hint = uploadNetworkHint(retryErr?.response ? retryErr : err);
+        const text = retryMsg || "Firebase upload failed.";
         throw Object.assign(
-          new Error(retryMsg || `Firebase upload failed.${uploadNetworkHint(err)}`),
+          new Error(/network error/i.test(String(text)) ? `${text}.${hint}` : `${text}${hint}`),
           { response: retryErr?.response, cause: retryErr }
         );
       }
