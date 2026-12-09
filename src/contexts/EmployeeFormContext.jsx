@@ -6,6 +6,7 @@ import React, {
   useCallback,
 } from "react";
 import config from "@src/config";
+import { mediaUrl } from "../utils/mediaUrl";
 
 const EmployeeFormContext = createContext();
 //
@@ -360,7 +361,7 @@ export const EmployeeFormProvider = ({ children }) => {
         countryOfBirth: employeeData.country_of_birth || "",
         profilePicture: null,
         profilePicturePreview: employeeData.profile_photo_path && !employeeData.profile_photo_path.includes('fakepath') && !employeeData.profile_photo_path.startsWith('C:') && !employeeData.profile_photo_path.startsWith('c:')
-          ? (employeeData.profile_photo_path.startsWith('http') ? employeeData.profile_photo_path : `${config.apiBaseUrl}/storage/${employeeData.profile_photo_path}`)
+          ? mediaUrl(employeeData.profile_photo_path)
           : null,
         employmentStatus: employeeData.employment_type_id || "",
         nameWithInitial: employeeData.name_with_initials || "",

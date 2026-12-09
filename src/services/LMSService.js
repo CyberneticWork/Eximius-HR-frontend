@@ -1,5 +1,5 @@
 import axios from "../utils/axios";
-import config from "../config";
+import { mediaUrl, remapLegacyMediaHost } from "../utils/mediaUrl";
 
 // Helper to convert snake_case API response to camelCase used in UI
 const mapCourse = (c) => ({
@@ -17,10 +17,10 @@ const mapCourse = (c) => ({
     content: m.content,
     path: m.path
       ? m.path.startsWith("http")
-        ? m.path
+        ? remapLegacyMediaHost(m.path)
         : m.path.startsWith("/storage/")
-        ? `${config.apiBaseUrl}${m.path}`
-        : `${config.apiBaseUrl}/storage/modules/${m.path}`
+        ? mediaUrl(m.path)
+        : mediaUrl(`modules/${m.path}`)
       : null,
     completed: m.completed,
   })),
@@ -30,10 +30,10 @@ const mapCourse = (c) => ({
     name: a.name,
     type: a.type,
     url: a.url.startsWith("http")
-      ? a.url
+      ? remapLegacyMediaHost(a.url)
       : a.url.startsWith("/storage/")
-      ? `${config.apiBaseUrl}${a.url}`
-      : `${config.apiBaseUrl}/storage/attachments/${a.url}`,
+      ? mediaUrl(a.url)
+      : mediaUrl(`attachments/${a.url}`),
     size: a.size,
   })),
 });

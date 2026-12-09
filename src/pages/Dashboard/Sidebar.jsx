@@ -60,7 +60,7 @@ const Sidebar = ({
       const list = Array.isArray(rows) ? rows : [];
       const active = list.find((row) => row.portal_active) || list[0];
       if (cancelled || !active) return;
-      if (active.logo_url) setCompanyLogo(active.logo_url);
+      if (active.logo_url) setCompanyLogo(mediaUrl(active.logo_url) || active.logo_url);
       if (active.name) setCompanyName(active.name);
     })();
     return () => {

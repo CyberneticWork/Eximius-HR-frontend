@@ -2,6 +2,16 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from "
 import axios from "@utils/axios";
 import { applyThemeToDocument, DEFAULT_THEME } from "@utils/logoTheme";
 import { setBrandedCompany } from "../utils/tenantCompanies";
+import { mediaUrl, remapLegacyMediaHost } from "../utils/mediaUrl";
+
+function normalizeLogoUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw) || raw.startsWith("blob:") || raw.startsWith("data:")) {
+    return remapLegacyMediaHost(raw);
+  }
+  return mediaUrl(raw);
+}
 
 const BrandingContext = createContext({
   branding: null,
@@ -34,13 +44,16 @@ function writeCachedBranding(row) {
 }
 
 function applyBrandingRow(row) {
-  setBrandedCompany(row);
-  writeCachedBranding(row);
-  applyThemeToDocument(row?.theme || DEFAULT_THEME);
-  if (row?.name) document.title = `${row.name} HR`;
-  if (row?.logo_url) {
+  const normalized = row
+    ? { ...row, logo_url: normalizeLogoUrl(row.logo_url) || row.logo_url || "" }
+    : row;
+  setBrandedCompany(normalized);
+  writeCachedBranding(normalized);
+  applyThemeToDocument(normalized?.theme || DEFAULT_THEME);
+  if (normalized?.name) document.title = `${normalized.name} HR`;
+  if (normalized?.logo_url) {
     const link = document.querySelector("link[rel='icon']");
-    if (link) link.href = row.logo_url;
+    if (link) link.href = normalized.logo_url;
   }
 }
 
@@ -63,9 +76,12 @@ export function BrandingProvider({ children }) {
     try {
       sessionStorage.removeItem(BRANDING_CACHE_KEY);
       const row = await loadPublicBranding();
-      setBranding(row);
-      applyBrandingRow(row);
-      return row;
+      const normalized = row
+        ? { ...row, logo_url: normalizeLogoUrl(row.logo_url) || row.logo_url || "" }
+        : null;
+      setBranding(normalized);
+      applyBrandingRow(normalized);
+      return normalized;
     } catch {
       return null;
     }
@@ -79,8 +95,11 @@ export function BrandingProvider({ children }) {
     loadPublicBranding()
       .then((row) => {
         if (cancelled) return;
-        setBranding(row);
-        applyBrandingRow(row);
+        const normalized = row
+          ? { ...row, logo_url: normalizeLogoUrl(row.logo_url) || row.logo_url || "" }
+          : null;
+        setBranding(normalized);
+        applyBrandingRow(normalized);
       })
       .catch(() => {
         if (!cancelled && !cached) {
