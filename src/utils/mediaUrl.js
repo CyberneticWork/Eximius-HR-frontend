@@ -45,7 +45,8 @@ function isFirebaseStorageUrl(url) {
 export function firebaseProxyUrl(url) {
   const value = remapLegacyMediaHost(String(url || "").trim());
   if (!value || !isFirebaseStorageUrl(value)) return value;
-  const origin = mediaOrigin() || "https://apihilburn.insourceit.cc";
+  const origin = mediaOrigin();
+  if (!origin) return value;
   return `${origin}/index.php?__lr=/api/public/firebase-media&u=${encodeURIComponent(value)}`;
 }
 

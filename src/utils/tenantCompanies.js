@@ -84,6 +84,9 @@ function isSharedSpmPortal(host = currentAppHost()) {
     host.includes("apibdchr") ||
     host.includes("hilburn") ||
     host.includes("apihilburn") ||
+    host.includes("exihr") ||
+    host.includes("apiexihr") ||
+    host.includes("eximius") ||
     host.includes("jcfood") ||
     host.includes("apijcfood") ||
     host.includes("jayseafood") ||
