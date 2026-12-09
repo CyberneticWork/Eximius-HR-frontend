@@ -35,9 +35,24 @@ export function remapLegacyMediaHost(url) {
   }
 }
 
+function isFirebaseStorageUrl(url) {
+  return /https?:\/\/(firebasestorage\.googleapis\.com|storage\.googleapis\.com)\//i.test(
+    String(url || "")
+  );
+}
+
+/** Proxy Firebase files through the Hilburn API (avoids browser 402/CORS on direct GCS links). */
+export function firebaseProxyUrl(url) {
+  const value = remapLegacyMediaHost(String(url || "").trim());
+  if (!value || !isFirebaseStorageUrl(value)) return value;
+  const origin = mediaOrigin() || "https://apihilburn.insourceit.cc";
+  return `${origin}/index.php?__lr=/api/public/firebase-media&u=${encodeURIComponent(value)}`;
+}
+
 /**
  * Resolve profile photos / local storage paths for <img src>.
  * Absolute http(s)/blob/data URLs pass through (with legacy host remap).
+ * Firebase Storage URLs are rewritten through the API proxy.
  * Relative paths become {apiOrigin}/storage/{path} — never .../index.php/storage/...
  */
 export function mediaUrl(path) {
@@ -45,12 +60,16 @@ export function mediaUrl(path) {
   const value = String(path).trim();
   if (!value) return "";
 
-  if (
-    /^https?:\/\//i.test(value) ||
-    value.startsWith("blob:") ||
-    value.startsWith("data:")
-  ) {
-    return remapLegacyMediaHost(value);
+  if (value.startsWith("blob:") || value.startsWith("data:")) {
+    return value;
+  }
+
+  if (/^https?:\/\//i.test(value)) {
+    const remapped = remapLegacyMediaHost(value);
+    if (isFirebaseStorageUrl(remapped)) {
+      return firebaseProxyUrl(remapped);
+    }
+    return remapped;
   }
 
   const origin = mediaOrigin();

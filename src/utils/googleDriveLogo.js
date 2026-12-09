@@ -1,6 +1,14 @@
 export function googleDriveLogoUrl(input) {
   const value = String(input || "").trim();
   if (!value) return "";
+  // Never rewrite Firebase / GCS / API proxy URLs into Google Drive links.
+  if (
+    /firebasestorage\.googleapis\.com|storage\.googleapis\.com|\/company-logo\/|firebase-media/i.test(
+      value
+    )
+  ) {
+    return value;
+  }
   let id = "";
   const pathMatch = value.match(/\/d\/([a-zA-Z0-9_-]+)/);
   const queryMatch = value.match(/[?&]id=([a-zA-Z0-9_-]+)/);

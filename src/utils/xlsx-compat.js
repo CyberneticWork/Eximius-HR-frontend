@@ -160,4 +160,9 @@ const XLSX = {
   },
 };
 
+// Named exports so `import * as XLSX from "xlsx"` works with the Vite alias.
+export const utils = XLSX.utils;
+export const read = XLSX.read;
+export const writeFile = XLSX.writeFile;
+export const writeFileXLSX = XLSX.writeFileXLSX;
 export default XLSX;

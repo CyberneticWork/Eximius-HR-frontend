@@ -19,7 +19,7 @@ import {
   Filter,
 } from "lucide-react";
 import Swal from "sweetalert2";
-import * as XLSX from "xlsx";
+import XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import DatePickerInput from "@components/DatePickerInput";
@@ -367,7 +367,7 @@ const AttendanceReport = ({ employeeProfile }) => {
           wch: maxWidth[key] + 2,
         }));
   
-        XLSX.writeFile(
+        await XLSX.writeFile(
           wb,
           reportType === "date"
             ? `Attendance_Report_${date}.xlsx`
@@ -494,7 +494,7 @@ const AttendanceReport = ({ employeeProfile }) => {
       ws["!cols"] = Object.keys(maxWidth).map((key) => ({ wch: maxWidth[key] + 2 }));
 
       const companyPart = selectedCompany ? `_${companyLabel().replace(/[^\w-]+/g, "_")}` : "";
-      XLSX.writeFile(wb, `Attendance_Whole_Report_${periodLabel()}${companyPart}.xlsx`);
+      await XLSX.writeFile(wb, `Attendance_Whole_Report_${periodLabel()}${companyPart}.xlsx`);
 
       Swal.fire({
         icon: "success",
@@ -1041,7 +1041,7 @@ import {
   Users,
 } from "lucide-react";
 import Swal from "sweetalert2";
-import * as XLSX from "xlsx";
+import XLSX from "xlsx";
 
 const AttendanceReport = () => {
   const [reportType, setReportType] = useState("date");
@@ -1274,7 +1274,7 @@ const AttendanceReport = () => {
         wch: maxWidth[key] + 2,
       }));
 
-      XLSX.writeFile(
+      await XLSX.writeFile(
         wb,
         reportType === "date"
           ? `Attendance_Report_${date}.xlsx`
